@@ -48,6 +48,8 @@ mkdir -p ~/.local/share/ancle/models && cp ancle/models/*.anlm ~/.local/share/an
 export PYTHONPATH=$PWD/python
 python3 -m vmf1 backends                                   # which encoders work on this machine
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av1-sw --crf 32
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw  # video re-encode + ANCLE audio
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128  # extract and encode audio only
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video hevc-hw --audio-bitrate 128
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av2-sw --preset 6 --audio-layers 2
 python3 -m vmf1 info clip.vmf1
