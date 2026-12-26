@@ -80,6 +80,43 @@ def cmd_encode(a):
           f", container overhead {size - vb - ab:,} bytes; {time.time() - t0:.1f} s")
 
 
+
+def cmd_convert(a):
+    """Convert legacy H.264/H.265 media to ANCLE audio (.ancl) or VMF1 (.vmf1)."""
+    suffix = Path(a.output).suffix.lower()
+    if suffix == ".vmf1":
+        # The FFmpeg demuxer decodes H.264/H.265 regardless of whether the source
+        # was produced by x264, x265, NVENC, QSV, or another compatible encoder.
+        args = argparse.Namespace(
+            input=a.input, output=a.output, video=a.video, encoder=a.encoder, crf=a.crf,
+            video_bitrate=a.video_bitrate, preset=a.preset, gop=a.gop, scale=a.scale,
+            no_audio=a.no_audio, audio_quality=a.audio_quality, audio_bitrate=a.audio_bitrate,
+            audio_layers=a.audio_layers, audio_entropy=a.audio_entropy, audio_model=a.audio_model,
+            audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose)
+        return cmd_encode(args)
+    if suffix != ".ancl":
+        raise ValueError("output must end in .ancl (audio-only ANCLE) or .vmf1 (video + ANCLE audio)")
+    info = video.probe_input(a.input)
+    if not any(x.get("codec_type") == "audio" for x in info.get("streams", [])):
+        raise RuntimeError("input has no audio stream; .ancl stores audio only")
+    entropy = {"acm": ancle.ACM, "lm": ancle.LM, "mix": ancle.MIX}[a.audio_entropy]
+    encoded = audio.encode(a.input, info, a.audio_quality,
+                           a.audio_bitrate * 1000 if a.audio_bitrate else None,
+                           a.audio_layers, entropy, a.audio_model, a.audio_channels, a.audio_rate,
+                           log=lambda m: print("[ancle] " + m, file=sys.stderr) if a.verbose else None)
+    if encoded is None:
+        raise RuntimeError("input has no audio stream")
+    _write_ancl(a.output,
+                Track(1, TRACK_AUDIO, CODEC_ANCLE, (1, encoded["sample_rate"]), encoded["header"],
+                      sample_rate=encoded["sample_rate"], channels=encoded["channels"],
+                      pre_skip=encoded["pre_skip"], encoder="ancle " + ancle.lib.ancle_version().decode()),
+                encoded["packets"])
+    duration = encoded["total"] / encoded["sample_rate"]
+    print(f"{a.output}: ANCLE audio, {duration:.2f} s, {encoded['sample_rate']} Hz, "
+          f"{encoded['channels']} channel(s), {os.path.getsize(a.output):,} bytes")
+    return 0
+
+
 def _bitrates(r):
     per = {}
     span = {}
@@ -299,6 +336,28 @@ def main(argv=None):
     e.add_argument("--audio-rate", type=int)
     e.add_argument("--title")
     e.add_argument("-v", "--verbose", action="store_true")
+
+    c = sub.add_parser("convert", help="convert H.264/H.265 media to ANCLE .ancl or VMF1 .vmf1")
+    c.add_argument("input")
+    c.add_argument("output")
+    c.add_argument("--video", default="av1-sw", choices=list(video.BACKENDS))
+    c.add_argument("--encoder")
+    c.add_argument("--crf", type=int)
+    c.add_argument("--video-bitrate", type=int)
+    c.add_argument("--preset", type=int)
+    c.add_argument("--gop", type=int)
+    c.add_argument("--scale")
+    c.add_argument("--no-audio", action="store_true")
+    c.add_argument("--audio-quality", type=float, default=6.0)
+    c.add_argument("--audio-bitrate", type=float)
+    c.add_argument("--audio-layers", type=int, default=1)
+    c.add_argument("--audio-entropy", choices=["acm", "lm", "mix"], default="mix")
+    c.add_argument("--audio-model")
+    c.add_argument("--audio-channels", type=int)
+    c.add_argument("--audio-rate", type=int)
+    c.add_argument("--title")
+    c.add_argument("-v", "--verbose", action="store_true")
+
     i = sub.add_parser("info"); i.add_argument("file")
     v = sub.add_parser("verify"); v.add_argument("file")
     x = sub.add_parser("export"); x.add_argument("file"); x.add_argument("output"); x.add_argument("--audio-layers", type=int, default=0)
@@ -306,7 +365,7 @@ def main(argv=None):
     p = sub.add_parser("play"); p.add_argument("file")
     a = ap.parse_args(argv)
     try:
-        return {"backends": cmd_backends, "encode": cmd_encode, "info": cmd_info, "verify": cmd_verify,
+        return {"backends": cmd_backends, "encode": cmd_encode, "convert": cmd_convert, "info": cmd_info, "verify": cmd_verify,
                 "export": cmd_export, "demux": cmd_demux, "play": cmd_play}[a.cmd](a) or 0
     except (RuntimeError, ValueError) as ex:
         print(f"vmf1: error: {ex}", file=sys.stderr)
