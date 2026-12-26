@@ -48,6 +48,8 @@ mkdir -p ~/.local/share/ancle/models && cp ancle/models/*.anlm ~/.local/share/an
 export PYTHONPATH=$PWD/python
 python3 -m vmf1 backends                                   # which encoders work on this machine
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av1-sw --crf 32
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw  # H.264/x264 or HEVC/x265 -> VMF1 + ANCLE audio
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128  # first audio stream -> standalone ANCLE file
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video hevc-hw --audio-bitrate 128
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av2-sw --preset 6 --audio-layers 2
 python3 -m vmf1 info clip.vmf1
@@ -82,3 +84,6 @@ AMPLITUDE_SDK=/path/to/AmplitudeAudioSDK ./amplitude/build_test.sh
 builds `build/amplitude/libAmplitudeAncleCodec.so` (for `Engine::LoadPlugin()`) and
 `build/amplitude/test_ancle_amplitude`, then runs the test. Details, dependencies and how to use the
 codec in a game: `amplitude/README.md`.
+
+
+`convert` accepts any input that the installed FFmpeg/ffprobe can demux and decode. The source video is decoded and re-encoded to the selected VMF1 video codec; it is not stream-copied or relabelled. Audio is decoded to PCM before ANCLE encoding. `.ancl` is audio-only, while `.vmf1` carries video and ANCLE audio. The standalone `.ancl` output uses libancle's native file writer so it includes valid checksums, page boundaries, seek index, and trailer.

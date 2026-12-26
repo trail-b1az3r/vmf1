@@ -80,6 +80,56 @@ def cmd_encode(a):
           f", container overhead {size - vb - ab:,} bytes; {time.time() - t0:.1f} s")
 
 
+
+def cmd_convert(a):
+    """Convert any FFmpeg-decodable media (including H.264/x264 and HEVC/x265) to ANCLE or VMF1."""
+    suffix = Path(a.output).suffix.lower()
+    if suffix == ".vmf1":
+        # video.encode() decodes the source through FFmpeg, so H.264/x264 and
+        # HEVC/x265 inputs are supported without relying on the source encoder.
+        args = argparse.Namespace(
+            input=a.input, output=a.output, video=a.video, encoder=a.encoder, crf=a.crf,
+            video_bitrate=a.video_bitrate, preset=a.preset, gop=a.gop, scale=a.scale,
+            no_audio=a.no_audio, audio_quality=a.audio_quality, audio_bitrate=a.audio_bitrate,
+            audio_layers=a.audio_layers, audio_entropy=a.audio_entropy, audio_model=a.audio_model,
+            audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose)
+        return cmd_encode(args)
+    if suffix != ".ancl":
+        raise ValueError("output extension must be .ancl (ANCLE audio) or .vmf1 (video + ANCLE audio)")
+
+    # ANCLE is the audio codec/container. Decode the input audio to a temporary
+    # PCM WAV, then let libancle write the canonical .ancl header, CRC pages,
+    # keyframe seek index and trailer. Do not hand-roll the .ancl file layout.
+    info = video.probe_input(a.input)
+    audio_stream = audio.probe_audio(info)
+    if audio_stream is None:
+        raise RuntimeError("input has no audio stream; .ancl is an audio-only format")
+    channels = int(a.audio_channels or audio_stream.get("channels") or 2)
+    channels = max(1, min(8, channels))
+    sample_rate = int(a.audio_rate or audio_stream.get("sample_rate") or 48000)
+    if not 8000 <= sample_rate <= 384000:
+        raise ValueError("ANCLE sample rate must be between 8000 and 384000 Hz")
+    ffmpeg = video.ffmpeg()
+    with tempfile.TemporaryDirectory(prefix="vmf1-ancl-") as tmp:
+        wav = os.path.join(tmp, "decoded-audio.wav")
+        cmd = [ffmpeg, "-hide_banner", "-v", "error", "-y", "-i", a.input,
+               "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", str(channels),
+               "-ar", str(sample_rate), "-c:a", "pcm_s16le", wav]
+        if a.verbose:
+            print("[vmf1] " + " ".join(cmd), file=sys.stderr)
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        if p.returncode:
+            raise RuntimeError("FFmpeg audio decode failed: " + (p.stderr.strip()[-1200:] or "unknown error"))
+        entropy = {"acm": ancle.ACM, "lm": ancle.LM, "mix": ancle.MIX}[a.audio_entropy]
+        ancle.encode_wav(
+            wav, a.output, quality=a.audio_quality,
+            bitrate=int(a.audio_bitrate * 1000) if a.audio_bitrate else 0,
+            mode=ancle.ABR if a.audio_bitrate else ancle.VBR,
+            entropy=entropy, model_path=a.audio_model, layers=a.audio_layers)
+    print(f"{a.output}: ANCLE audio, {os.path.getsize(a.output):,} bytes")
+    return 0
+
+
 def _bitrates(r):
     per = {}
     span = {}
@@ -188,36 +238,64 @@ def cmd_demux(a):
                 Path(a.video).write_bytes(_hevc_annexb(t, pk))
             print(f"video -> {a.video} ({len(pk)} packets)")
         if t.kind == TRACK_AUDIO and a.audio:
-            # Rewrap as a standalone .ancl stream (header + pages + index) via libancle's writer.
-            with tempfile.TemporaryDirectory() as tmp:
-                raw = os.path.join(tmp, "a.bin")
+            # Rewrap the existing ANCLE packets as a standalone .ancl stream.
             _write_ancl(a.audio, t, pk)
             print(f"audio -> {a.audio} ({len(pk)} packets)")
 
 
 def _write_ancl(path, t, packets):
-    # Same page layout as ancle/src/anclfile.cpp (without the optional seek index).
+    """Write canonical .ancl framing around already-encoded ANCLE packets.
+
+    This mirrors AnclWriter in ancle/src/anclfile.cpp, including the seek
+    index and trailer; packet payloads are copied without re-encoding.
+    """
     import zlib
+
+    def varint(value):
+        out = bytearray()
+        while value >= 0x80:
+            out.append((value & 0x7F) | 0x80)
+            value >>= 7
+        out.append(value)
+        return out
+
     with open(path, "wb") as f:
         f.write(t.codec_private)
+        index = []
         i = 0
         while i < len(packets):
             j = i + 1
+            # A page starts at a keyframe and ends before the next keyframe,
+            # or after 255 packets (the on-disk count is one byte).
             while j < len(packets) and not packets[j].keyframe and j - i < 255:
                 j += 1
-            grp = packets[i:j]
-            first = (grp[0].pts + ancle.FRAME) // ancle.FRAME
-            body = bytearray(struct.pack("<IBB", first, len(grp), 1 if grp[0].keyframe else 0))
-            for p in grp:
-                v = len(p.data)
-                while v >= 0x80:
-                    body.append((v & 0x7F) | 0x80)
-                    v >>= 7
-                body.append(v)
-            payload = b"".join(p.data for p in grp)
-            crc = zlib.crc32(payload, zlib.crc32(bytes(body))) & 0xFFFFFFFF
-            f.write(b"AnPg" + bytes(body) + struct.pack("<I", crc) + payload)
+            group = packets[i:j]
+            first_frame = (group[0].pts + ancle.FRAME) // ancle.FRAME
+            body = bytearray(struct.pack("<IBB", first_frame, len(group),
+                                         1 if group[0].keyframe else 0))
+            payload = bytearray()
+            for packet in group:
+                body += varint(len(packet.data))
+                payload += packet.data
+            crc = zlib.crc32(payload, zlib.crc32(body)) & 0xFFFFFFFF
+            page_offset = f.tell()
+            if group[0].keyframe:
+                index.append((first_frame, page_offset))
+            f.write(b"AnPg")
+            f.write(body)
+            f.write(struct.pack("<I", crc))
+            f.write(payload)
             i = j
+
+        # AnIx contains (frame index, byte offset) pairs for every keyframe page.
+        index_offset = f.tell()
+        f.write(b"AnIx")
+        f.write(struct.pack("<I", len(index)))
+        for frame, offset in index:
+            f.write(struct.pack("<QQ", frame, offset))
+        f.write(struct.pack("<Q", index_offset))
+        f.write(b"AnEd")
+
 
 
 def cmd_export(a):
@@ -299,6 +377,28 @@ def main(argv=None):
     e.add_argument("--audio-rate", type=int)
     e.add_argument("--title")
     e.add_argument("-v", "--verbose", action="store_true")
+
+    c = sub.add_parser("convert", help="convert H.264/H.265 media to ANCLE .ancl or VMF1 .vmf1")
+    c.add_argument("input")
+    c.add_argument("output")
+    c.add_argument("--video", default="av1-sw", choices=list(video.BACKENDS))
+    c.add_argument("--encoder")
+    c.add_argument("--crf", type=int)
+    c.add_argument("--video-bitrate", type=int)
+    c.add_argument("--preset", type=int)
+    c.add_argument("--gop", type=int)
+    c.add_argument("--scale")
+    c.add_argument("--no-audio", action="store_true")
+    c.add_argument("--audio-quality", type=float, default=6.0)
+    c.add_argument("--audio-bitrate", type=float)
+    c.add_argument("--audio-layers", type=int, default=1)
+    c.add_argument("--audio-entropy", choices=["acm", "lm", "mix"], default="mix")
+    c.add_argument("--audio-model")
+    c.add_argument("--audio-channels", type=int)
+    c.add_argument("--audio-rate", type=int)
+    c.add_argument("--title")
+    c.add_argument("-v", "--verbose", action="store_true")
+
     i = sub.add_parser("info"); i.add_argument("file")
     v = sub.add_parser("verify"); v.add_argument("file")
     x = sub.add_parser("export"); x.add_argument("file"); x.add_argument("output"); x.add_argument("--audio-layers", type=int, default=0)
@@ -306,7 +406,7 @@ def main(argv=None):
     p = sub.add_parser("play"); p.add_argument("file")
     a = ap.parse_args(argv)
     try:
-        return {"backends": cmd_backends, "encode": cmd_encode, "info": cmd_info, "verify": cmd_verify,
+        return {"backends": cmd_backends, "encode": cmd_encode, "convert": cmd_convert, "info": cmd_info, "verify": cmd_verify,
                 "export": cmd_export, "demux": cmd_demux, "play": cmd_play}[a.cmd](a) or 0
     except (RuntimeError, ValueError) as ex:
         print(f"vmf1: error: {ex}", file=sys.stderr)
