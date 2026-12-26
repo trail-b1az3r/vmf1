@@ -238,36 +238,64 @@ def cmd_demux(a):
                 Path(a.video).write_bytes(_hevc_annexb(t, pk))
             print(f"video -> {a.video} ({len(pk)} packets)")
         if t.kind == TRACK_AUDIO and a.audio:
-            # Rewrap as a standalone .ancl stream (header + pages + index) via libancle's writer.
-            with tempfile.TemporaryDirectory() as tmp:
-                raw = os.path.join(tmp, "a.bin")
+            # Rewrap the existing ANCLE packets as a standalone .ancl stream.
             _write_ancl(a.audio, t, pk)
             print(f"audio -> {a.audio} ({len(pk)} packets)")
 
 
 def _write_ancl(path, t, packets):
-    # Same page layout as ancle/src/anclfile.cpp (without the optional seek index).
+    """Write canonical .ancl framing around already-encoded ANCLE packets.
+
+    This mirrors AnclWriter in ancle/src/anclfile.cpp, including the seek
+    index and trailer; packet payloads are copied without re-encoding.
+    """
     import zlib
+
+    def varint(value):
+        out = bytearray()
+        while value >= 0x80:
+            out.append((value & 0x7F) | 0x80)
+            value >>= 7
+        out.append(value)
+        return out
+
     with open(path, "wb") as f:
         f.write(t.codec_private)
+        index = []
         i = 0
         while i < len(packets):
             j = i + 1
+            # A page starts at a keyframe and ends before the next keyframe,
+            # or after 255 packets (the on-disk count is one byte).
             while j < len(packets) and not packets[j].keyframe and j - i < 255:
                 j += 1
-            grp = packets[i:j]
-            first = (grp[0].pts + ancle.FRAME) // ancle.FRAME
-            body = bytearray(struct.pack("<IBB", first, len(grp), 1 if grp[0].keyframe else 0))
-            for p in grp:
-                v = len(p.data)
-                while v >= 0x80:
-                    body.append((v & 0x7F) | 0x80)
-                    v >>= 7
-                body.append(v)
-            payload = b"".join(p.data for p in grp)
-            crc = zlib.crc32(payload, zlib.crc32(bytes(body))) & 0xFFFFFFFF
-            f.write(b"AnPg" + bytes(body) + struct.pack("<I", crc) + payload)
+            group = packets[i:j]
+            first_frame = (group[0].pts + ancle.FRAME) // ancle.FRAME
+            body = bytearray(struct.pack("<IBB", first_frame, len(group),
+                                         1 if group[0].keyframe else 0))
+            payload = bytearray()
+            for packet in group:
+                body += varint(len(packet.data))
+                payload += packet.data
+            crc = zlib.crc32(payload, zlib.crc32(body)) & 0xFFFFFFFF
+            page_offset = f.tell()
+            if group[0].keyframe:
+                index.append((first_frame, page_offset))
+            f.write(b"AnPg")
+            f.write(body)
+            f.write(struct.pack("<I", crc))
+            f.write(payload)
             i = j
+
+        # AnIx contains (frame index, byte offset) pairs for every keyframe page.
+        index_offset = f.tell()
+        f.write(b"AnIx")
+        f.write(struct.pack("<I", len(index)))
+        for frame, offset in index:
+            f.write(struct.pack("<QQ", frame, offset))
+        f.write(struct.pack("<Q", index_offset))
+        f.write(b"AnEd")
+
 
 
 def cmd_export(a):
