@@ -1,0 +1,22 @@
+{
+  "name": "ancle-lm-v1-big",
+  "out_dir": "runs/ancle-lm-v1-big",
+  "seed": 1234,
+  "model": {"hidden1": 64, "hidden2": 48},
+  "train_sources": [
+    {"type": "local", "paths": ["/root/data/train/librosa/*.wav", "/root/data/esc50/audio/[1-4]-*.wav"]}
+  ],
+  "val_sources": [
+    {"type": "local", "paths": ["/root/data/tune/*.wav", "/root/data/esc50/audio/5-1*.wav"], "shuffle": false}
+  ],
+  "qualities": [-2, 0, 2, 4, 6, 8, 10],
+  "val_qualities": [0, 4, 8],
+  "batch_size": 16384,
+  "buffer_tokens": 4000000,
+  "lr": 3e-3,
+  "steps": 6000,
+  "eval_every": 1000,
+  "save_every": 1000,
+  "log_every": 200,
+  "val_max_tokens": 2000000
+}

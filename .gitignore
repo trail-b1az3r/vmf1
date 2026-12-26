@@ -1,0 +1,11 @@
+build/
+ancle/build/
+__pycache__/
+*.pyc
+python/runs/
+*.ancl
+*.vmf1
+*.wav
+*.y4m
+*.yuv
+*.ivf

@@ -1,0 +1,263 @@
+// ancle — command-line encoder/decoder for the ANCLE audio codec.
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "anclfile.h"
+#include "decoder.h"
+#include "encoder.h"
+#include "wav.h"
+
+using namespace ancle;
+
+static void usage() {
+    fprintf(stderr,
+            "ANCLE %s — Advanced Neural Compression Lossy Encoder\n\n"
+            "usage:\n"
+            "  ancle encode IN.wav OUT.ancl [options]\n"
+            "      -q, --quality Q      VBR quality 0..10 (default 5)\n"
+            "      -b, --bitrate KBPS   average bitrate (ABR)\n"
+            "      --cbr                constant bitrate (with -b)\n"
+            "      --layers N           1 = base only, 2..3 add enhancement layers\n"
+            "      --entropy MODE       acm | lm | mix (default mix; lm/mix need a token model)\n"
+            "      --model FILE         token model (.anlm), default: built-in\n"
+            "      --keyint N           frames between keyframes (default 48 = ~1 s at 48 kHz)\n"
+            "      --lowpass HZ         audio bandwidth (default: chosen from quality/bitrate)\n"
+            "      --complexity N       0..10 (default 5)\n"
+            "      --no-short           disable short blocks (transient handling)\n"
+            "      --no-ms              disable mid/side stereo\n"
+            "  ancle decode IN.ancl OUT.wav [--layers N] [--model FILE] [--bits 16|24|32]\n"
+            "                                [--start SEC] [--duration SEC]\n"
+            "  ancle info IN.ancl\n"
+            "  ancle strip IN.ancl OUT.ancl --layers N   (drop enhancement layers, no re-encode)\n\n"
+            "IN.wav may be '-' for stdin, e.g.  ffmpeg -i song.flac -f wav - | ancle encode - song.ancl\n",
+            "0.1.0");
+}
+
+static const char* modeName(int m) { return m == EM_ACM ? "acm" : (m == EM_LM ? "lm" : "mix"); }
+
+static int cmdEncode(int argc, char** argv) {
+    if (argc < 2) { usage(); return 2; }
+    std::string in = argv[0], out = argv[1];
+    EncoderConfig c;
+    for (int i = 2; i < argc; i++) {
+        std::string a = argv[i];
+        auto val = [&]() -> const char* {
+            if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); exit(2); }
+            return argv[++i];
+        };
+        if (a == "-q" || a == "--quality") c.quality = (float)atof(val());
+        else if (a == "-b" || a == "--bitrate") { c.bitrate = (uint32_t)(atof(val()) * 1000); if (c.bitrate_mode == 0) c.bitrate_mode = 1; }
+        else if (a == "--cbr") c.bitrate_mode = 2;
+        else if (a == "--layers") c.layers = atoi(val());
+        else if (a == "--entropy") {
+            std::string m = val();
+            c.entropy_mode = m == "acm" ? EM_ACM : (m == "lm" ? EM_LM : EM_MIX);
+        } else if (a == "--model") c.model_path = val();
+        else if (a == "--keyint") c.keyframe_interval = atoi(val());
+        else if (a == "--lowpass") c.lowpass_hz = (float)atof(val());
+        else if (a == "--complexity") c.complexity = atoi(val());
+        else if (a == "--no-short") c.allow_short = false;
+        else if (a == "--no-ms") c.allow_ms = false;
+        else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
+    }
+    if (c.bitrate_mode == 2 && c.bitrate == 0) { fprintf(stderr, "--cbr needs --bitrate\n"); return 2; }
+    WavReader w;
+    std::string err;
+    if (!w.open(in, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    c.sample_rate = w.sampleRate();
+    c.channels = w.channels();
+    c.channel_mask = w.channelMask();
+    auto t0 = std::chrono::steady_clock::now();
+    try {
+        Encoder enc(c);
+        if (!enc.warning().empty()) fprintf(stderr, "warning: %s\n", enc.warning().c_str());
+        if (w.totalFrames()) enc.setTotalSamples(w.totalFrames());  // else patched on close
+        AnclWriter wr;
+        if (!wr.open(out, enc.header(), &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+        EncodedPacket p;
+        std::vector<float> chunk((size_t)4096 * w.channels());
+        uint64_t frames = 0;
+        size_t n;
+        while ((n = w.read(chunk.data(), 4096)) > 0) {
+            enc.push(chunk.data(), n);
+            frames += n;
+            while (enc.pop(p)) wr.write(p.data, p.frame_index, p.keyframe);
+        }
+        enc.flush();
+        while (enc.pop(p)) wr.write(p.data, p.frame_index, p.keyframe);
+        if (!wr.close(frames, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+        double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        double dur = (double)frames / w.sampleRate();
+        const auto& s = enc.stats();
+        FILE* f = fopen(out.c_str(), "rb");
+        long fsize = 0;
+        if (f) { fseek(f, 0, SEEK_END); fsize = ftell(f); fclose(f); }
+        fprintf(stderr, "%s: %.2f s, %u Hz, %d ch -> %ld bytes, %.1f kbit/s (packets %.1f kbit/s",
+                out.c_str(), dur, w.sampleRate(), w.channels(), fsize, fsize * 8.0 / dur / 1000.0,
+                s.bytes * 8.0 / dur / 1000.0);
+        for (int l = 1; l < c.layers; l++) fprintf(stderr, ", layer %d %.1f", l, s.layer_bytes[l] * 8.0 / dur / 1000.0);
+        fprintf(stderr, "), entropy %s, %lld short frames, encoded in %.2f s (%.1fx realtime)\n",
+                modeName(enc.header().entropy_mode), (long long)s.short_frames, secs, dur / secs);
+        if (getenv("ANCLE_STATS")) {
+            auto& ss = syntaxStats();
+            fprintf(stderr, "side %.1f kbit/s, coef %.1f kbit/s, bands coded/noise/zero %ld/%ld/%ld, coded coefs %ld (%.2f bit/coef)\n",
+                    ss.side * 8 / dur / 1000, ss.coef * 8 / dur / 1000, ss.coded, ss.noise, ss.zero, ss.ncoef, ss.coef * 8 / ss.ncoef);
+        }
+    } catch (const std::exception& ex) {
+        fprintf(stderr, "error: %s\n", ex.what());
+        return 1;
+    }
+    return 0;
+}
+
+static int cmdDecode(int argc, char** argv) {
+    if (argc < 2) { usage(); return 2; }
+    std::string in = argv[0], out = argv[1], model;
+    int layers = 0, bits = 16;
+    double start = 0, duration = -1;
+    for (int i = 2; i < argc; i++) {
+        std::string a = argv[i];
+        auto val = [&]() -> const char* {
+            if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); exit(2); }
+            return argv[++i];
+        };
+        if (a == "--layers") layers = atoi(val());
+        else if (a == "--model") model = val();
+        else if (a == "--bits") bits = atoi(val());
+        else if (a == "--start") start = atof(val());
+        else if (a == "--duration") duration = atof(val());
+        else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
+    }
+    AnclReader r;
+    std::string err;
+    if (!r.open(in, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    auto t0 = std::chrono::steady_clock::now();
+    try {
+        Decoder d(r.header(), model);
+        const auto& H = r.header();
+        int64_t startSample = (int64_t)std::llround(start * H.sample_rate);
+        if (startSample > 0) {
+            // Output sample s comes from frame s/1024 + 1; begin at the keyframe before it.
+            int64_t target = startSample / kFrame + 1;
+            int64_t kf = r.seekFrame(target - 1);
+            int64_t validFrom = kf * kFrame;  // first valid output sample (stream coordinates)
+            d.resetForSeek(kf, startSample - validFrom);
+        }
+        int64_t maxFrames = duration >= 0 ? (int64_t)std::llround(duration * H.sample_rate) : -1;
+        uint64_t expect = 0;  // output length if the stream is intact, so pipes need no patching
+        if (H.total_samples) {
+            int64_t left = (int64_t)H.total_samples - std::max<int64_t>(0, startSample);
+            if (maxFrames >= 0) left = std::min(left, maxFrames);
+            expect = (uint64_t)std::max<int64_t>(0, left);
+        }
+        WavWriter ww;
+        if (!ww.open(out, H.sample_rate, H.channels, H.channel_mask, bits, expect, &err)) {
+            fprintf(stderr, "error: %s\n", err.c_str());
+            return 1;
+        }
+        AnclPacket p;
+        int concealed = 0;
+        std::vector<float> buf;
+        int64_t done = 0;
+        while (r.next(p)) {
+            buf.clear();
+            if (d.decodeFrame(p.frame_index, p.data.data(), p.data.size(), buf, layers, p.page_ok) !=
+                PacketStatus::Ok)
+                concealed++;
+            int64_t n = (int64_t)(buf.size() / H.channels);
+            if (maxFrames >= 0) n = std::min(n, maxFrames - done);
+            if (n > 0 && !ww.write(buf.data(), (size_t)n)) { fprintf(stderr, "error: write failed\n"); return 1; }
+            done += std::max<int64_t>(n, 0);
+            if (maxFrames >= 0 && done >= maxFrames) break;
+        }
+        if (!ww.close(&err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+        double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        double dur = (double)done / H.sample_rate;
+        fprintf(stderr, "%s: %.2f s decoded in %.2f s (%.1fx realtime), layers %d, model %s%s\n", out.c_str(), dur,
+                secs, dur / secs, d.layersUsed(), d.modelInfo().c_str(),
+                concealed ? (", " + std::to_string(concealed) + " packets concealed").c_str() : "");
+    } catch (const std::exception& ex) {
+        fprintf(stderr, "error: %s\n", ex.what());
+        return 1;
+    }
+    return 0;
+}
+
+static int cmdInfo(int argc, char** argv) {
+    if (argc < 1) { usage(); return 2; }
+    AnclReader r;
+    std::string err;
+    if (!r.open(argv[0], &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    const auto& h = r.header();
+    printf("ANCLE stream v%d\n", h.version);
+    printf("  sample rate     %u Hz\n  channels        %d (mask 0x%x)\n", h.sample_rate, h.channels, h.channel_mask);
+    printf("  frame size      %d, pre-skip %d\n", h.frame_size, h.pre_skip);
+    printf("  total samples   %llu (%.3f s)\n", (unsigned long long)h.total_samples,
+           (double)h.total_samples / h.sample_rate);
+    printf("  entropy coding  %s\n", modeName(h.entropy_mode));
+    if (h.entropy_mode != EM_ACM) {
+        printf("  token model     %s (hash ", h.model_id.c_str());
+        for (auto x : h.model_hash) printf("%02x", x);
+        printf(")\n");
+    }
+    printf("  rate mode       %s", h.bitrate_mode == 0 ? "VBR" : (h.bitrate_mode == 1 ? "ABR" : "CBR"));
+    if (h.nominal_bitrate) printf(" %u bit/s", h.nominal_bitrate);
+    printf("\n  layers          %d\n  keyframe every  %d frames\n  frames          %lld\n", h.num_layers,
+           h.keyframe_interval, (long long)r.frameCount());
+    // Per-layer byte totals.
+    AnclPacket p;
+    uint64_t lb[kMaxLayers] = {}, total = 0;
+    int bad = 0;
+    while (r.next(p)) {
+        PacketInfo pi;
+        total += p.data.size();
+        if (!p.page_ok || !parsePacket(p.data.data(), p.data.size(), pi)) { bad++; continue; }
+        for (int l = 0; l < pi.layers; l++) lb[l] += pi.layer_size[l];
+    }
+    double dur = (double)h.total_samples / h.sample_rate;
+    if (dur > 0) {
+        printf("  packet bitrate  %.1f kbit/s", total * 8 / dur / 1000);
+        for (int l = 0; l < h.num_layers; l++) printf(" | layer %d %.1f", l, lb[l] * 8 / dur / 1000);
+        printf("\n");
+    }
+    if (bad || r.corruptPages()) printf("  WARNING: %d bad packets, %d corrupt pages\n", bad, r.corruptPages());
+    return 0;
+}
+
+static int cmdStrip(int argc, char** argv) {
+    if (argc < 4 || std::string(argv[2]) != "--layers") { usage(); return 2; }
+    int keep = atoi(argv[3]);
+    AnclReader r;
+    std::string err;
+    if (!r.open(argv[0], &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    StreamHeader h = r.header();
+    if (keep < 1 || keep > h.num_layers) { fprintf(stderr, "error: --layers must be 1..%d\n", h.num_layers); return 2; }
+    h.num_layers = (uint8_t)keep;
+    AnclWriter w;
+    if (!w.open(argv[1], h, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    AnclPacket p;
+    while (r.next(p)) {
+        PacketInfo pi;
+        if (!p.page_ok || !parsePacket(p.data.data(), p.data.size(), pi)) { w.write(p.data, p.frame_index, p.keyframe); continue; }
+        std::vector<std::vector<uint8_t>> layers;
+        for (int l = 0; l < std::min(keep, pi.layers); l++)
+            layers.emplace_back(pi.layer_data[l], pi.layer_data[l] + pi.layer_size[l]);
+        w.write(buildPacket(pi.keyframe, pi.last, pi.end_trim, layers), p.frame_index, p.keyframe);
+    }
+    return w.close(h.total_samples, &err) ? 0 : 1;
+}
+
+int main(int argc, char** argv) {
+    if (argc < 2) { usage(); return 2; }
+    std::string cmd = argv[1];
+    if (cmd == "encode") return cmdEncode(argc - 2, argv + 2);
+    if (cmd == "decode") return cmdDecode(argc - 2, argv + 2);
+    if (cmd == "info") return cmdInfo(argc - 2, argv + 2);
+    if (cmd == "strip") return cmdStrip(argc - 2, argv + 2);
+    usage();
+    return 2;
+}

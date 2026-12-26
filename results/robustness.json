@@ -1,0 +1,558 @@
+{
+  "determinism": {
+    "file": "vocal_music.wav",
+    "encode_identical": true,
+    "decode_identical": true,
+    "pass": true
+  },
+  "streaming": {
+    "file": "vocal_music.wav",
+    "chunks": "random 1..5000 samples",
+    "packets": 1293,
+    "packets_identical_to_file_encoder": true,
+    "packet_decode_equals_file_decode": true,
+    "pass": true
+  },
+  "truncation": {
+    "runs": [
+      {
+        "cut_at": "1.0%",
+        "bytes": 4819,
+        "crash": false,
+        "samples": 0,
+        "fraction_of_audio": 0.0,
+        "prefix_matches_full_decode": null,
+        "exit": 0
+      },
+      {
+        "cut_at": "5.0%",
+        "bytes": 24097,
+        "crash": false,
+        "samples": 48128,
+        "fraction_of_audio": 0.036,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "10.0%",
+        "bytes": 48195,
+        "crash": false,
+        "samples": 97280,
+        "fraction_of_audio": 0.074,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "25.0%",
+        "bytes": 120489,
+        "crash": false,
+        "samples": 293888,
+        "fraction_of_audio": 0.222,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "40.0%",
+        "bytes": 192783,
+        "crash": false,
+        "samples": 490496,
+        "fraction_of_audio": 0.371,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "50.0%",
+        "bytes": 240979,
+        "crash": false,
+        "samples": 637952,
+        "fraction_of_audio": 0.482,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "66.0%",
+        "bytes": 318092,
+        "crash": false,
+        "samples": 834560,
+        "fraction_of_audio": 0.631,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "80.0%",
+        "bytes": 385567,
+        "crash": false,
+        "samples": 1031168,
+        "fraction_of_audio": 0.779,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "95.0%",
+        "bytes": 457861,
+        "crash": false,
+        "samples": 1227776,
+        "fraction_of_audio": 0.928,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      },
+      {
+        "cut_at": "99.9%",
+        "bytes": 481477,
+        "crash": false,
+        "samples": 1276928,
+        "fraction_of_audio": 0.965,
+        "prefix_matches_full_decode": true,
+        "exit": 0
+      }
+    ],
+    "pass": true
+  },
+  "seeking": {
+    "runs": [
+      {
+        "start_s": 17.13,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 20.399,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 21.868,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 25.917,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 20.347,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 25.364,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 0.798,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      },
+      {
+        "start_s": 12.805,
+        "samples": 88200,
+        "max_abs_diff": 0.0
+      }
+    ],
+    "pass": true
+  },
+  "packet_loss": {
+    "keyint_48": {
+      "kbit_s": 128.52,
+      "detail": {
+        "1%": {
+          "dropped": 15,
+          "packets_concealed_or_skipped": 320,
+          "length_kept": true,
+          "finite": true,
+          "peak": 0.952,
+          "snr_vs_clean_decode_db": 6.0,
+          "audio_lost_pct": 24.7
+        },
+        "5%": {
+          "dropped": 56,
+          "packets_concealed_or_skipped": 752,
+          "length_kept": true,
+          "finite": true,
+          "peak": 0.933,
+          "snr_vs_clean_decode_db": 2.4,
+          "audio_lost_pct": 58.2
+        },
+        "20%": {
+          "dropped": 274,
+          "packets_concealed_or_skipped": 1177,
+          "length_kept": true,
+          "finite": true,
+          "peak": 0.904,
+          "snr_vs_clean_decode_db": 0.4,
+          "audio_lost_pct": 91.0
+        }
+      }
+    },
+    "keyint_8": {
+      "kbit_s": 129.63,
+      "detail": {
+        "1%": {
+          "dropped": 15,
+          "packets_concealed_or_skipped": 60,
+          "length_kept": true,
+          "finite": true,
+          "peak": 0.967,
+          "snr_vs_clean_decode_db": 12.9,
+          "audio_lost_pct": 4.6
+        },
+        "5%": {
+          "dropped": 56,
+          "packets_concealed_or_skipped": 243,
+          "length_kept": true,
+          "finite": true,
+          "peak": 0.967,
+          "snr_vs_clean_decode_db": 7.4,
+          "audio_lost_pct": 18.8
+        },
+        "20%": {
+          "dropped": 274,
+          "packets_concealed_or_skipped": 795,
+          "length_kept": true,
+          "finite": true,
+          "peak": 0.967,
+          "snr_vs_clean_decode_db": 2.1,
+          "audio_lost_pct": 61.5
+        }
+      }
+    },
+    "note": "a lost packet is faded out and the decoder stays silent until the next keyframe, because the entropy-coder state carries from frame to frame",
+    "pass": true
+  },
+  "corruption": {
+    "runs": [
+      {
+        "flips": 1,
+        "seed": 0,
+        "crash": false,
+        "finite": true,
+        "peak": 0.952,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 1,
+        "seed": 1,
+        "crash": false,
+        "finite": true,
+        "peak": 0.952,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 1,
+        "seed": 2,
+        "crash": false,
+        "finite": true,
+        "peak": 0.952,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 10,
+        "seed": 0,
+        "crash": false,
+        "finite": true,
+        "peak": 0.933,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 10,
+        "seed": 1,
+        "crash": false,
+        "finite": true,
+        "peak": 0.952,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 10,
+        "seed": 2,
+        "crash": false,
+        "finite": true,
+        "peak": 0.933,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 100,
+        "seed": 0,
+        "crash": false,
+        "finite": true,
+        "peak": 0.846,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 100,
+        "seed": 1,
+        "crash": false,
+        "finite": true,
+        "peak": 0.0,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 100,
+        "seed": 2,
+        "crash": false,
+        "finite": true,
+        "peak": 0.861,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 1000,
+        "seed": 0,
+        "crash": false,
+        "finite": true,
+        "peak": 0.0,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 1000,
+        "seed": 1,
+        "crash": false,
+        "finite": true,
+        "peak": 0.0,
+        "samples": 1323000,
+        "exit": 0
+      },
+      {
+        "flips": 1000,
+        "seed": 2,
+        "crash": false,
+        "finite": true,
+        "peak": 0.0,
+        "samples": 1323000,
+        "exit": 0
+      }
+    ],
+    "page_removed": {
+      "length_kept": true,
+      "peak": 0.952,
+      "peak_clean": 0.952
+    },
+    "damaged_header_rejected": true,
+    "damaged_header_message": "error: ANCLE header checksum mismatch",
+    "pass": true
+  },
+  "layers": {
+    "file": "vocal_music.wav",
+    "snr_db_by_layers": {
+      "1": 12.8,
+      "2": 15.84,
+      "3": 17.0
+    },
+    "3_layers_bytes": 364957,
+    "stripped_bytes": 151493,
+    "stripped_equals_decode_layers_1": true,
+    "pass": true
+  },
+  "cbr": {
+    "file": "vocal_music.wav",
+    "detail": {
+      "64k": {
+        "packets": 1293,
+        "min": 185,
+        "max": 185,
+        "kbit_s": 63.74
+      },
+      "128k": {
+        "packets": 1293,
+        "min": 371,
+        "max": 371,
+        "kbit_s": 127.82
+      }
+    },
+    "pass": true
+  },
+  "formats": {
+    "runs": [
+      {
+        "case": "8000hz_stereo",
+        "encode_ok": true,
+        "in_samples": 32000,
+        "out_samples": 32000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 23.8,
+        "kbit_s": 48.0
+      },
+      {
+        "case": "16000hz_stereo",
+        "encode_ok": true,
+        "in_samples": 64000,
+        "out_samples": 64000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 23.2,
+        "kbit_s": 77.6
+      },
+      {
+        "case": "22050hz_stereo",
+        "encode_ok": true,
+        "in_samples": 88200,
+        "out_samples": 88200,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 24.3,
+        "kbit_s": 98.0
+      },
+      {
+        "case": "32000hz_stereo",
+        "encode_ok": true,
+        "in_samples": 128000,
+        "out_samples": 128000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 23.3,
+        "kbit_s": 127.7
+      },
+      {
+        "case": "44100hz_stereo",
+        "encode_ok": true,
+        "in_samples": 176400,
+        "out_samples": 176400,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 22.9,
+        "kbit_s": 135.1
+      },
+      {
+        "case": "48000hz_stereo",
+        "encode_ok": true,
+        "in_samples": 192000,
+        "out_samples": 192000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 22.0,
+        "kbit_s": 137.9
+      },
+      {
+        "case": "96000hz_stereo",
+        "encode_ok": true,
+        "in_samples": 384000,
+        "out_samples": 384000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 20.7,
+        "kbit_s": 152.6
+      },
+      {
+        "case": "44100hz_mono_music",
+        "encode_ok": true,
+        "in_samples": 1323000,
+        "out_samples": 1323000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 23.7,
+        "kbit_s": 67.2
+      },
+      {
+        "case": "5ch_drese_midi_hq_ogg",
+        "encode_ok": true,
+        "in_samples": 1323000,
+        "out_samples": 1323000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 25.0,
+        "kbit_s": 217.4
+      },
+      {
+        "case": "silence_10s",
+        "encode_ok": true,
+        "in_samples": 480000,
+        "out_samples": 480000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": Infinity,
+        "kbit_s": 4.8
+      },
+      {
+        "case": "one_sample",
+        "encode_ok": true,
+        "in_samples": 1,
+        "out_samples": 1,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 13.8,
+        "kbit_s": 157440.0
+      },
+      {
+        "case": "100_samples",
+        "encode_ok": true,
+        "in_samples": 100,
+        "out_samples": 100,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 5.6,
+        "kbit_s": 3920.6
+      },
+      {
+        "case": "1023_samples",
+        "encode_ok": true,
+        "in_samples": 1023,
+        "out_samples": 1023,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 4.6,
+        "kbit_s": 216.2
+      },
+      {
+        "case": "clipped_square",
+        "encode_ok": true,
+        "in_samples": 144000,
+        "out_samples": 144000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 25.4,
+        "kbit_s": 99.5
+      },
+      {
+        "case": "dc_offset",
+        "encode_ok": true,
+        "in_samples": 144000,
+        "out_samples": 144000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 28.3,
+        "kbit_s": 146.1
+      },
+      {
+        "case": "impulses",
+        "encode_ok": true,
+        "in_samples": 144000,
+        "out_samples": 144000,
+        "length_exact": true,
+        "finite": true,
+        "snr_db": 7.8,
+        "kbit_s": 5.7
+      }
+    ],
+    "pass": true
+  },
+  "long_duration": {
+    "minutes": 60.0,
+    "ancl_bytes": 57782264,
+    "kbit_s": 128.41,
+    "encode_s": 153.2,
+    "encode_x_realtime": 23.5,
+    "encode_peak_rss_mb": 28.4,
+    "decode_s": 133.6,
+    "decode_x_realtime": 26.9,
+    "decode_peak_rss_mb": 67.8,
+    "decoded_samples_exact": true,
+    "seek_to_end_s": 0.25,
+    "note": "the CLI reads the whole WAV into memory and decodes the whole file before writing; the library itself streams (see the streaming test)",
+    "pass": true
+  },
+  "_meta": {
+    "total_s": 312.4,
+    "ancle": "ANCLE 0.1.0 \u2014 Advanced Neural Compression Lossy Encoder"
+  }
+}
