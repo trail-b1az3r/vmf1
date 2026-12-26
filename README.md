@@ -38,6 +38,8 @@ ninja -C ancle/build
 export PYTHONPATH=$PWD/python
 python3 -m vmf1 backends
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av1-sw --audio-bitrate 128
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128
 python3 -m vmf1 verify clip.vmf1
 python3 -m vmf1 play clip.vmf1
 ```
