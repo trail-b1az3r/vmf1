@@ -38,8 +38,8 @@ ninja -C ancle/build
 export PYTHONPATH=$PWD/python
 python3 -m vmf1 backends
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av1-sw --audio-bitrate 128
-python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw
-python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw  # decode H.264/x264 or HEVC/x265, encode VMF1 + ANCLE audio
+python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128  # extract any FFmpeg-supported audio and encode ANCLE
 python3 -m vmf1 verify clip.vmf1
 python3 -m vmf1 play clip.vmf1
 ```
@@ -65,3 +65,6 @@ Amplitude SDK are used from their own checkouts under their own licences. The tr
 made from ESC-50 (CC BY-NC 3.0) and librosa's example recordings (CC BY 4.0, CC BY-NC 4.0,
 CC BY-NC-SA 4.0 and public domain, per file); the non-commercial terms may matter for how the model
 can be distributed.
+
+
+`vmf1 convert` accepts media files that FFmpeg can demux and decode, including H.264 video made by x264 and HEVC/H.265 video made by x265, plus supported audio codecs. A `.vmf1` output re-encodes the video using the selected VMF1 backend and converts audio to ANCLE. A `.ancl` output extracts and converts the first audio stream only; `.ancl` is not a video container. The `.ancl` writer emits the standard CRC-protected pages, keyframe seek index, and trailer.
