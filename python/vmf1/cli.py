@@ -82,11 +82,11 @@ def cmd_encode(a):
 
 
 def cmd_convert(a):
-    """Convert legacy H.264/H.265 media to ANCLE audio (.ancl) or VMF1 (.vmf1)."""
+    """Convert any FFmpeg-decodable media (including H.264/x264 and HEVC/x265) to ANCLE or VMF1."""
     suffix = Path(a.output).suffix.lower()
     if suffix == ".vmf1":
-        # The FFmpeg demuxer decodes H.264/H.265 regardless of whether the source
-        # was produced by x264, x265, NVENC, QSV, or another compatible encoder.
+        # video.encode() decodes the source through FFmpeg, so H.264/x264 and
+        # HEVC/x265 inputs are supported without relying on the source encoder.
         args = argparse.Namespace(
             input=a.input, output=a.output, video=a.video, encoder=a.encoder, crf=a.crf,
             video_bitrate=a.video_bitrate, preset=a.preset, gop=a.gop, scale=a.scale,
@@ -95,25 +95,38 @@ def cmd_convert(a):
             audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose)
         return cmd_encode(args)
     if suffix != ".ancl":
-        raise ValueError("output must end in .ancl (audio-only ANCLE) or .vmf1 (video + ANCLE audio)")
+        raise ValueError("output extension must be .ancl (ANCLE audio) or .vmf1 (video + ANCLE audio)")
+
+    # ANCLE is the audio codec/container. Decode the input audio to a temporary
+    # PCM WAV, then let libancle write the canonical .ancl header, CRC pages,
+    # keyframe seek index and trailer. Do not hand-roll the .ancl file layout.
     info = video.probe_input(a.input)
-    if not any(x.get("codec_type") == "audio" for x in info.get("streams", [])):
-        raise RuntimeError("input has no audio stream; .ancl stores audio only")
-    entropy = {"acm": ancle.ACM, "lm": ancle.LM, "mix": ancle.MIX}[a.audio_entropy]
-    encoded = audio.encode(a.input, info, a.audio_quality,
-                           a.audio_bitrate * 1000 if a.audio_bitrate else None,
-                           a.audio_layers, entropy, a.audio_model, a.audio_channels, a.audio_rate,
-                           log=lambda m: print("[ancle] " + m, file=sys.stderr) if a.verbose else None)
-    if encoded is None:
-        raise RuntimeError("input has no audio stream")
-    _write_ancl(a.output,
-                Track(1, TRACK_AUDIO, CODEC_ANCLE, (1, encoded["sample_rate"]), encoded["header"],
-                      sample_rate=encoded["sample_rate"], channels=encoded["channels"],
-                      pre_skip=encoded["pre_skip"], encoder="ancle " + ancle.lib.ancle_version().decode()),
-                encoded["packets"])
-    duration = encoded["total"] / encoded["sample_rate"]
-    print(f"{a.output}: ANCLE audio, {duration:.2f} s, {encoded['sample_rate']} Hz, "
-          f"{encoded['channels']} channel(s), {os.path.getsize(a.output):,} bytes")
+    audio_stream = audio.probe_audio(info)
+    if audio_stream is None:
+        raise RuntimeError("input has no audio stream; .ancl is an audio-only format")
+    channels = int(a.audio_channels or audio_stream.get("channels") or 2)
+    channels = max(1, min(8, channels))
+    sample_rate = int(a.audio_rate or audio_stream.get("sample_rate") or 48000)
+    if not 8000 <= sample_rate <= 384000:
+        raise ValueError("ANCLE sample rate must be between 8000 and 384000 Hz")
+    ffmpeg = video.ffmpeg()
+    with tempfile.TemporaryDirectory(prefix="vmf1-ancl-") as tmp:
+        wav = os.path.join(tmp, "decoded-audio.wav")
+        cmd = [ffmpeg, "-hide_banner", "-v", "error", "-y", "-i", a.input,
+               "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", str(channels),
+               "-ar", str(sample_rate), "-c:a", "pcm_s16le", wav]
+        if a.verbose:
+            print("[vmf1] " + " ".join(cmd), file=sys.stderr)
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        if p.returncode:
+            raise RuntimeError("FFmpeg audio decode failed: " + (p.stderr.strip()[-1200:] or "unknown error"))
+        entropy = {"acm": ancle.ACM, "lm": ancle.LM, "mix": ancle.MIX}[a.audio_entropy]
+        ancle.encode_wav(
+            wav, a.output, quality=a.audio_quality,
+            bitrate=int(a.audio_bitrate * 1000) if a.audio_bitrate else 0,
+            mode=ancle.ABR if a.audio_bitrate else ancle.VBR,
+            entropy=entropy, model_path=a.audio_model, layers=a.audio_layers)
+    print(f"{a.output}: ANCLE audio, {os.path.getsize(a.output):,} bytes")
     return 0
 
 
