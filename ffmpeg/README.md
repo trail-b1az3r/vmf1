@@ -60,6 +60,8 @@ Options (`ffmpeg -h encoder=libancle`, `-h encoder=libanle`, `-h muxer=vmf1`):
   Decoder: `-layers` (0 = all), `-model`.
 * `libanle`: `-anle_level 0..9`, `-anle_block` (frames per block, default 8192),
   `-anle_effort 0..9` (or `-compression_level`), `-anle_bits`. 24-bit sources stay 24-bit.
+  Audio from a lossy decoder (AAC, MP3, Opus) reaches the encoder as 32-bit samples; add
+  `-sample_fmt s16` for a file about a quarter of the size, the same choice the `anle` tool makes.
 * `vmf1` muxer: `-cluster_seconds` (default 1), `-cluster_bytes` (default 1 MiB).
 
 ANCLE is lossy. ANLE level 0 is lossless; levels 1 to 9 round low bits that sit under the
@@ -80,8 +82,27 @@ dynamic range compression.
 
 ## Tested
 
-`ffmpeg/test_fork.sh` runs the checks against the `anle`, `ancle` and `vmf1` tools:
+`ffmpeg/test_fork.sh` runs 34 checks against the `anle`, `ancle` and `vmf1` tools:
 
 ```bash
 FF=~/ffmpeg-vmf1/ffmpeg TOOLS=~/ffmpeg-vmf1/deps/bin ./ffmpeg/test_fork.sh
 ```
+
+All 34 passed on Arch Linux (FFmpeg 9.1, SVT-AV1 4.3, x265) on 2026-12-29:
+
+* ANLE: `.anne` from the `anle` tool decodes in FFmpeg bit for bit; FFmpeg's `.anne` passes
+  `anle test`, decodes bit for bit in the `anle` tool and is the same size as the tool's, at
+  16-bit/44.1 kHz and 24-bit/96 kHz. Level 9 saved 6.24 % and passes `anle test`. Seeking gives
+  the same samples. Audio from an H.264 video and from an `.m4a` round-trips exactly
+  (with `-sample_fmt s16`).
+* ANCLE: `.ancl` from the `ancle` tool decodes in FFmpeg exactly like `ancle decode`, also after
+  a seek; FFmpeg's `.ancl` decodes to the same samples as the tool's own `.ancl`, with the same
+  length and timing.
+* VMF1: files from the `vmf1` tool decode to the same video frames as its MKV export, with the
+  same ANCLE audio as `ancle decode`, also after a seek. FFmpeg's `.vmf1` with SVT-AV1 or x265
+  video passes `vmf1 verify`, has every frame and decodes like the tool's MKV export; stream copy
+  keeps every frame. With one cluster damaged, video goes on from the next keyframe and the lost
+  audio is concealed, so the length stays.
+
+Not tested: hardware encoders through this fork, AV2 tracks (FFmpeg has no AV2 decoder), and
+playback in other programs that link this FFmpeg.
