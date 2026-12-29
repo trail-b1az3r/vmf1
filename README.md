@@ -4,7 +4,8 @@
 **ANCLE** audio. **ANCLE** (Advanced Neural Compression Lossy Encoder) is a new lossy audio codec:
 a perceptual MDCT transform codec with HD-AAC/SLS-style strippable enhancement layers, whose
 entropy coder is helped by a small, purpose-trained, integer-only neural token model (ANCLE-LM).
-ANCLE is lossy; it never claims to be lossless.
+ANCLE is lossy; it never claims to be lossless. **ANLE** (Advanced Next Lossless Encoder) is its
+lossless sibling for `.anne` files, with optional nearly lossless levels that save at most 6.35 %.
 
 Status: **software version, ready for testing.** Hardware-specific ANCLE kernels (NVIDIA Pascal /
 Ampere / Ada / Blackwell, Intel CPU and iGPU generations) have not been started on purpose; they
@@ -18,6 +19,7 @@ wait for the software encoder and decoder to be tested and approved.
 | `ancle` command-line tool | `ancle/tools/ancle_cli.cpp` | encode, decode (with seeking), info, strip |
 | ANCLE-LM: model, data pipeline, training script, export | `python/ancle_lm/` | trained model `ancle/models/ancle-lm-v1-big.anlm`, built into libancle |
 | Python bindings | `python/ancle/` | ctypes over libancle |
+| ANLE lossless codec and `anle` tool | `anle/` | bit-exact on every test file; see `docs/ANLE.md` |
 | VMF1 container and `vmf1` tool | `python/vmf1/` | AV1 / HEVC / AV2 software tested; hardware back ends probed but untested (no GPU in the build machine) |
 | Amplitude Audio SDK codec plugin | `amplitude/` | codec interface tested against SDK sources; not yet run inside a full engine |
 | Benchmarks and robustness tests | `python/bench/` | results in `docs/BENCHMARKS.md` |
@@ -52,6 +54,7 @@ to install yourself.
 * `docs/ARCHITECTURE.md` — research, design decisions (including why hyperNix.4.0.2-nano is not
   used inside the codec), every compression stage
 * `docs/ANCLE_BITSTREAM.md` — the ANCLE stream, packet and `.ancl` file format
+* `docs/ANLE.md` — the ANLE lossless codec, its `.anne` format and its measured results
 * `docs/VMF1_FORMAT.md` — the VMF1 container
 * `docs/BUILDING.md` — dependencies, build and usage commands
 * `docs/TRAINING.md` — training, evaluating and exporting ANCLE-LM

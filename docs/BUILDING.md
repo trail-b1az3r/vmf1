@@ -42,6 +42,19 @@ To install the token model system-wide (only needed for streams made with an ext
 mkdir -p ~/.local/share/ancle/models && cp ancle/models/*.anlm ~/.local/share/ancle/models/
 ```
 
+## ANLE and the `anle` tool
+
+```bash
+cmake -S anle -B anle/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+ninja -C anle/build
+./anle/build/anle_tests
+./anle/build/anle encode song.wav song.anne        # lossless; --level 1..9 for nearly lossless
+./anle/build/anle test song.anne
+./anle/build/anle decode song.anne song-out.wav
+```
+
+ANLE needs only a C++17 compiler and CMake. Details in `docs/ANLE.md`.
+
 ## The VMF1 tool
 
 ```bash

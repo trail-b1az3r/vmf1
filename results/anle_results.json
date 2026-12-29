@@ -1,0 +1,1797 @@
+{
+  "rows": [
+    {
+      "file": "ambient_rain",
+      "codec": "anle level 0",
+      "bytes": 277487,
+      "pct_of_wav": 62.91594489438695,
+      "enc_x_rt": 27.076341485772716,
+      "dec_x_rt": 58.20264820894818,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "anle level 3",
+      "bytes": 272150,
+      "pct_of_wav": 61.705861546693754,
+      "enc_x_rt": 13.604274689125608,
+      "dec_x_rt": 57.66602872918454,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 74.19680330500174
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "anle level 6",
+      "bytes": 266674,
+      "pct_of_wav": 60.464262069090616,
+      "enc_x_rt": 13.553464769362213,
+      "dec_x_rt": 64.72691358024692,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 71.16749699496759
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "anle level 9",
+      "bytes": 260240,
+      "pct_of_wav": 59.005450703331185,
+      "enc_x_rt": 13.631758590408019,
+      "dec_x_rt": 61.12185596455947,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 69.18723960692257
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "flac -8",
+      "bytes": 300813,
+      "pct_of_wav": 68.20475961582065,
+      "enc_x_rt": 33.443559910185755,
+      "dec_x_rt": 122.83153911933182,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "flac -12",
+      "bytes": 285754,
+      "pct_of_wav": 64.79036105241201,
+      "enc_x_rt": 48.28153670120799,
+      "dec_x_rt": 121.32434699603714,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "wavpack -x",
+      "bytes": 277913,
+      "pct_of_wav": 63.01253389684476,
+      "enc_x_rt": 0.6994412813075676,
+      "dec_x_rt": 106.84872600918109,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "tta",
+      "bytes": 297795,
+      "pct_of_wav": 67.52047414770408,
+      "enc_x_rt": 92.36154479672685,
+      "dec_x_rt": 112.67922865724249,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_rain",
+      "codec": "alac",
+      "bytes": 309996,
+      "pct_of_wav": 70.28686480260473,
+      "enc_x_rt": 88.78900908147929,
+      "dec_x_rt": 118.12611597713126,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "anle level 0",
+      "bytes": 237545,
+      "pct_of_wav": 53.85970560760378,
+      "enc_x_rt": 27.384577215123755,
+      "dec_x_rt": 81.47728553057411,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "anle level 3",
+      "bytes": 232784,
+      "pct_of_wav": 52.78022147450141,
+      "enc_x_rt": 13.856343194828398,
+      "dec_x_rt": 81.77338287991452,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 76.41895418210103
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "anle level 6",
+      "bytes": 228044,
+      "pct_of_wav": 51.705498771097666,
+      "enc_x_rt": 13.84536567073525,
+      "dec_x_rt": 96.8952341349597,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 73.43290084500023
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "anle level 9",
+      "bytes": 222563,
+      "pct_of_wav": 50.46276561975676,
+      "enc_x_rt": 13.804454362042806,
+      "dec_x_rt": 104.26848307065082,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 71.46140151478187
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "flac -8",
+      "bytes": 263232,
+      "pct_of_wav": 59.683841068011354,
+      "enc_x_rt": 82.8501220735918,
+      "dec_x_rt": 120.65287054776,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "flac -12",
+      "bytes": 248114,
+      "pct_of_wav": 56.25606515449706,
+      "enc_x_rt": 45.604239560386986,
+      "dec_x_rt": 121.74694493628633,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "wavpack -x",
+      "bytes": 244353,
+      "pct_of_wav": 55.403315768948225,
+      "enc_x_rt": 0.7263660493476098,
+      "dec_x_rt": 106.79431490072464,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "tta",
+      "bytes": 266278,
+      "pct_of_wav": 60.37447510905941,
+      "enc_x_rt": 90.74612398907837,
+      "dec_x_rt": 114.56090899158745,
+      "bit_exact": true
+    },
+    {
+      "file": "ambient_sea_waves",
+      "codec": "alac",
+      "bytes": 281910,
+      "pct_of_wav": 63.918792682816225,
+      "enc_x_rt": 85.0654270810517,
+      "dec_x_rt": 112.86357789820948,
+      "bit_exact": true
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "anle level 0",
+      "bytes": 1794598,
+      "pct_of_wav": 40.65085843491529,
+      "enc_x_rt": 14.743822491743213,
+      "dec_x_rt": 43.231123645617444,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "anle level 3",
+      "bytes": 1756891,
+      "pct_of_wav": 39.79672735987489,
+      "enc_x_rt": 7.414697473682477,
+      "dec_x_rt": 44.25461620876927,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 74.47401323911282
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "anle level 6",
+      "bytes": 1719558,
+      "pct_of_wav": 38.95106805458719,
+      "enc_x_rt": 7.450196608573508,
+      "dec_x_rt": 43.848351232066875,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 71.53394928711386
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "anle level 9",
+      "bytes": 1681068,
+      "pct_of_wav": 38.079200627363996,
+      "enc_x_rt": 7.462492760936721,
+      "dec_x_rt": 45.9417242201928,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 69.72712083571828
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "flac -8",
+      "bytes": 1860745,
+      "pct_of_wav": 42.14920643981351,
+      "enc_x_rt": 138.5919002753436,
+      "dec_x_rt": 447.19919409781636,
+      "bit_exact": true
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "flac -12",
+      "bytes": 1853150,
+      "pct_of_wav": 41.97716608881949,
+      "enc_x_rt": 30.740479451836876,
+      "dec_x_rt": 445.75588091829223,
+      "bit_exact": true
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "wavpack -x",
+      "bytes": 1796839,
+      "pct_of_wav": 40.70162109805915,
+      "enc_x_rt": 0.3531437199175366,
+      "dec_x_rt": 260.2221637011884,
+      "bit_exact": true
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "tta",
+      "bytes": 1845531,
+      "pct_of_wav": 41.80458209484667,
+      "enc_x_rt": 164.14854829088787,
+      "dec_x_rt": 348.7714183520106,
+      "bit_exact": true
+    },
+    {
+      "file": "bass_heavy_drum_bass",
+      "codec": "alac",
+      "bytes": 1859629,
+      "pct_of_wav": 42.12392704130011,
+      "enc_x_rt": 139.44064492379397,
+      "dec_x_rt": 331.68468816026876,
+      "bit_exact": true
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "anle level 0",
+      "bytes": 1908082,
+      "pct_of_wav": 36.056966046304375,
+      "enc_x_rt": 15.094657141917594,
+      "dec_x_rt": 24.47069641744842,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "anle level 3",
+      "bytes": 1867915,
+      "pct_of_wav": 35.29793149999981,
+      "enc_x_rt": 7.502006401237832,
+      "dec_x_rt": 24.681083584922774,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 82.87949267602747
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "anle level 6",
+      "bytes": 1828755,
+      "pct_of_wav": 34.55792620128975,
+      "enc_x_rt": 7.4548155874345845,
+      "dec_x_rt": 25.024745329816184,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 80.00200180780485
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "anle level 9",
+      "bytes": 1788073,
+      "pct_of_wav": 33.78915971604659,
+      "enc_x_rt": 7.539453690693533,
+      "dec_x_rt": 24.470087260726643,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.23089534758483
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "flac -8",
+      "bytes": 2051509,
+      "pct_of_wav": 38.7673015922208,
+      "enc_x_rt": 141.8834384098557,
+      "dec_x_rt": 522.5001926809097,
+      "bit_exact": true
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "flac -12",
+      "bytes": 2026732,
+      "pct_of_wav": 38.299091395945545,
+      "enc_x_rt": 39.15973556294625,
+      "dec_x_rt": 548.8904036490494,
+      "bit_exact": true
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "wavpack -x",
+      "bytes": 1964023,
+      "pct_of_wav": 37.11408137866238,
+      "enc_x_rt": 0.3186470863869067,
+      "dec_x_rt": 287.2289336409371,
+      "bit_exact": true
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "tta",
+      "bytes": 1982811,
+      "pct_of_wav": 37.46911762871765,
+      "enc_x_rt": 182.62832569576875,
+      "dec_x_rt": 459.58161107931045,
+      "bit_exact": true
+    },
+    {
+      "file": "dense_electronic",
+      "codec": "alac",
+      "bytes": 2128427,
+      "pct_of_wav": 40.22081863936533,
+      "enc_x_rt": 145.68368523880721,
+      "dec_x_rt": 366.2576705983383,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "anle level 0",
+      "bytes": 172880,
+      "pct_of_wav": 36.31063148741688,
+      "enc_x_rt": 14.516908646812857,
+      "dec_x_rt": 20.8684141577303,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "anle level 3",
+      "bytes": 169718,
+      "pct_of_wav": 35.64650482867548,
+      "enc_x_rt": 7.533559555614277,
+      "dec_x_rt": 20.931626984294716,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 79.93167046521722
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "anle level 6",
+      "bytes": 165717,
+      "pct_of_wav": 34.80615986927501,
+      "enc_x_rt": 7.525785589151191,
+      "dec_x_rt": 21.303726762514586,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 76.45054857793237
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "anle level 9",
+      "bytes": 162167,
+      "pct_of_wav": 34.06054012274371,
+      "enc_x_rt": 7.501237074431923,
+      "dec_x_rt": 20.948943939092434,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 74.51265629695867
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "flac -8",
+      "bytes": 210483,
+      "pct_of_wav": 44.20852988990032,
+      "enc_x_rt": 43.242862101284956,
+      "dec_x_rt": 67.8281297678582,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "flac -12",
+      "bytes": 193780,
+      "pct_of_wav": 40.700336474037734,
+      "enc_x_rt": 24.580799686869046,
+      "dec_x_rt": 66.96535515463,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "wavpack -x",
+      "bytes": 198687,
+      "pct_of_wav": 41.730971994102255,
+      "enc_x_rt": 0.3590183805189796,
+      "dec_x_rt": 56.78403838344932,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "tta",
+      "bytes": 212623,
+      "pct_of_wav": 44.65800207513327,
+      "enc_x_rt": 46.112682942277104,
+      "dec_x_rt": 59.794601838460274,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_birdsong",
+      "codec": "alac",
+      "bytes": 229296,
+      "pct_of_wav": 48.159894479053335,
+      "enc_x_rt": 42.256789623648864,
+      "dec_x_rt": 60.22538538696366,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "anle level 0",
+      "bytes": 204422,
+      "pct_of_wav": 46.34957056438813,
+      "enc_x_rt": 26.6729751248337,
+      "dec_x_rt": 40.65997386472475,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "anle level 3",
+      "bytes": 200813,
+      "pct_of_wav": 45.53128486046744,
+      "enc_x_rt": 13.355333754066969,
+      "dec_x_rt": 40.99298654385951,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 81.6329095915329
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "anle level 6",
+      "bytes": 196310,
+      "pct_of_wav": 44.510298292233884,
+      "enc_x_rt": 13.310501268753626,
+      "dec_x_rt": 40.22880995039382,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.10771950244947
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "anle level 9",
+      "bytes": 191927,
+      "pct_of_wav": 43.51651989370675,
+      "enc_x_rt": 13.259057644585646,
+      "dec_x_rt": 40.561357904346345,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 76.22515523125918
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "flac -8",
+      "bytes": 229121,
+      "pct_of_wav": 51.94969209421282,
+      "enc_x_rt": 84.886724710892,
+      "dec_x_rt": 117.69652548222895,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "flac -12",
+      "bytes": 215638,
+      "pct_of_wav": 48.89262749294855,
+      "enc_x_rt": 46.296790145260275,
+      "dec_x_rt": 115.03661486645859,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "wavpack -x",
+      "bytes": 231009,
+      "pct_of_wav": 52.37776729759389,
+      "enc_x_rt": 0.8949695941502506,
+      "dec_x_rt": 106.0088561780941,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "tta",
+      "bytes": 240524,
+      "pct_of_wav": 54.53514842056575,
+      "enc_x_rt": 93.12397868561278,
+      "dec_x_rt": 112.46953835592929,
+      "bit_exact": true
+    },
+    {
+      "file": "high_freq_crickets",
+      "codec": "alac",
+      "bytes": 259409,
+      "pct_of_wav": 58.8170341281142,
+      "enc_x_rt": 84.68174972037262,
+      "dec_x_rt": 110.97686429735622,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "anle level 0",
+      "bytes": 2253702,
+      "pct_of_wav": 42.58633376152052,
+      "enc_x_rt": 14.104559874796635,
+      "dec_x_rt": 18.295407984780812,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "anle level 3",
+      "bytes": 2206703,
+      "pct_of_wav": 41.69823271690251,
+      "enc_x_rt": 7.170190852748676,
+      "dec_x_rt": 18.631246075276803,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 79.06581278783437
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "anle level 6",
+      "bytes": 2158916,
+      "pct_of_wav": 40.7952414911496,
+      "enc_x_rt": 7.157936365540499,
+      "dec_x_rt": 17.989628191258408,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 76.05058157740288
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "anle level 9",
+      "bytes": 2111708,
+      "pct_of_wav": 39.90319114722043,
+      "enc_x_rt": 7.177279004512482,
+      "dec_x_rt": 18.950582505190248,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 74.32080645729867
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "flac -8",
+      "bytes": 2459488,
+      "pct_of_wav": 46.474900785664914,
+      "enc_x_rt": 147.92549008082293,
+      "dec_x_rt": 538.8227435060764,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "flac -12",
+      "bytes": 2403856,
+      "pct_of_wav": 45.42366911447639,
+      "enc_x_rt": 39.36560336350977,
+      "dec_x_rt": 440.54575819004907,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "wavpack -x",
+      "bytes": 2402069,
+      "pct_of_wav": 45.389901660557534,
+      "enc_x_rt": 0.35155516009444465,
+      "dec_x_rt": 319.6309599410674,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "tta",
+      "bytes": 2510029,
+      "pct_of_wav": 47.429932060714144,
+      "enc_x_rt": 185.19642762526567,
+      "dec_x_rt": 481.37170663779614,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_strings",
+      "codec": "alac",
+      "bytes": 2760834,
+      "pct_of_wav": 52.169185714949776,
+      "enc_x_rt": 146.55576973473487,
+      "dec_x_rt": 352.3815818215424,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "anle level 0",
+      "bytes": 213054,
+      "pct_of_wav": 22.644072264109635,
+      "enc_x_rt": 18.705199511223324,
+      "dec_x_rt": 34.97169780172277,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "anle level 3",
+      "bytes": 209079,
+      "pct_of_wav": 22.22159633195236,
+      "enc_x_rt": 9.565680299651866,
+      "dec_x_rt": 37.84556115556055,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.60259619311489
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "anle level 6",
+      "bytes": 204335,
+      "pct_of_wav": 21.717388577951326,
+      "enc_x_rt": 9.524820174594497,
+      "dec_x_rt": 39.01826301514977,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 75.87983501000973
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "anle level 9",
+      "bytes": 200142,
+      "pct_of_wav": 21.27174289655876,
+      "enc_x_rt": 9.545410162243124,
+      "dec_x_rt": 38.73751914348229,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 74.17812120242687
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "flac -8",
+      "bytes": 241972,
+      "pct_of_wav": 25.717571385147128,
+      "enc_x_rt": 74.775341682074,
+      "dec_x_rt": 132.49611416173127,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "flac -12",
+      "bytes": 238998,
+      "pct_of_wav": 25.401484989616126,
+      "enc_x_rt": 32.02077933333463,
+      "dec_x_rt": 136.598945068255,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "wavpack -x",
+      "bytes": 225565,
+      "pct_of_wav": 23.973782047057973,
+      "enc_x_rt": 0.5568960813578373,
+      "dec_x_rt": 112.61152529521294,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "tta",
+      "bytes": 230708,
+      "pct_of_wav": 24.520396819154794,
+      "enc_x_rt": 85.8873983208842,
+      "dec_x_rt": 118.18694824575786,
+      "bit_exact": true
+    },
+    {
+      "file": "instrumental_trumpet",
+      "codec": "alac",
+      "bytes": 265568,
+      "pct_of_wav": 28.225431031734054,
+      "enc_x_rt": 78.32643469189895,
+      "dec_x_rt": 123.50566434007594,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "anle level 0",
+      "bytes": 131948,
+      "pct_of_wav": 29.91719647019345,
+      "enc_x_rt": 28.832657595417906,
+      "dec_x_rt": 72.10548573982706,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "anle level 3",
+      "bytes": 129521,
+      "pct_of_wav": 29.366911237881027,
+      "enc_x_rt": 14.369517179475759,
+      "dec_x_rt": 76.9046737197235,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 64.35184036086716
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "anle level 6",
+      "bytes": 126613,
+      "pct_of_wav": 28.707566591995356,
+      "enc_x_rt": 14.334247414280988,
+      "dec_x_rt": 76.90890421006307,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 60.82681911047801
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "anle level 9",
+      "bytes": 123894,
+      "pct_of_wav": 28.091074813397302,
+      "enc_x_rt": 14.389591391297845,
+      "dec_x_rt": 81.47190452511188,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 59.260692205142604
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "flac -8",
+      "bytes": 141187,
+      "pct_of_wav": 32.01199880284053,
+      "enc_x_rt": 87.28858920730057,
+      "dec_x_rt": 124.45488911439881,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "flac -12",
+      "bytes": 140258,
+      "pct_of_wav": 31.801362222363302,
+      "enc_x_rt": 48.791060506301434,
+      "dec_x_rt": 125.19936718306916,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "wavpack -x",
+      "bytes": 122279,
+      "pct_of_wav": 27.724898196098348,
+      "enc_x_rt": 0.7348390684177392,
+      "dec_x_rt": 111.3327104391404,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "tta",
+      "bytes": 121926,
+      "pct_of_wav": 27.64486083021195,
+      "enc_x_rt": 100.33403981494328,
+      "dec_x_rt": 127.73959335826623,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_clock_tick",
+      "codec": "alac",
+      "bytes": 133955,
+      "pct_of_wav": 30.37225310853339,
+      "enc_x_rt": 90.65942711890784,
+      "dec_x_rt": 120.17994166222543,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "anle level 0",
+      "bytes": 40575,
+      "pct_of_wav": 9.199762381984565,
+      "enc_x_rt": 112.60783418798829,
+      "dec_x_rt": 420.73467750025077,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "anle level 3",
+      "bytes": 39961,
+      "pct_of_wav": 9.060547246986696,
+      "enc_x_rt": 48.58882514851302,
+      "dec_x_rt": 402.99621437767826,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 71.21588004821172
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "anle level 6",
+      "bytes": 38996,
+      "pct_of_wav": 8.841748215597537,
+      "enc_x_rt": 48.39038077262092,
+      "dec_x_rt": 375.08084132207756,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 66.91642917340837
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "anle level 9",
+      "bytes": 38301,
+      "pct_of_wav": 8.684167566047831,
+      "enc_x_rt": 48.31290301029541,
+      "dec_x_rt": 392.4605135114904,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 65.51602090858181
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "flac -8",
+      "bytes": 50089,
+      "pct_of_wav": 11.356916770208867,
+      "enc_x_rt": 96.12158935176485,
+      "dec_x_rt": 131.41285208509572,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "flac -12",
+      "bytes": 49954,
+      "pct_of_wav": 11.326307579289141,
+      "enc_x_rt": 72.94822338556794,
+      "dec_x_rt": 131.57692645527212,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "wavpack -x",
+      "bytes": 39823,
+      "pct_of_wav": 9.029257851824308,
+      "enc_x_rt": 3.4023261658206354,
+      "dec_x_rt": 120.12143012612695,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "tta",
+      "bytes": 56808,
+      "pct_of_wav": 12.88034753902105,
+      "enc_x_rt": 110.55738603714501,
+      "dec_x_rt": 136.4471655269784,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_door_knock",
+      "codec": "alac",
+      "bytes": 44280,
+      "pct_of_wav": 10.0398146216704,
+      "enc_x_rt": 103.5083684176756,
+      "dec_x_rt": 134.86074402752322,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "anle level 0",
+      "bytes": 173817,
+      "pct_of_wav": 39.410353615512285,
+      "enc_x_rt": 30.50895490035482,
+      "dec_x_rt": 78.20670880647387,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "anle level 3",
+      "bytes": 170385,
+      "pct_of_wav": 38.63219996190856,
+      "enc_x_rt": 15.616556072925595,
+      "dec_x_rt": 75.6368252869086,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 69.54968632085716
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "anle level 6",
+      "bytes": 166947,
+      "pct_of_wav": 37.85268589981952,
+      "enc_x_rt": 16.012155223424763,
+      "dec_x_rt": 82.73702815301098,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 66.53463131467039
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "anle level 9",
+      "bytes": 162888,
+      "pct_of_wav": 36.93236955949973,
+      "enc_x_rt": 15.64809923324648,
+      "dec_x_rt": 87.17103321570046,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 64.48401930771725
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "flac -8",
+      "bytes": 186682,
+      "pct_of_wav": 42.32729614278848,
+      "enc_x_rt": 89.56446722186632,
+      "dec_x_rt": 134.58725075567477,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "flac -12",
+      "bytes": 185299,
+      "pct_of_wav": 42.01372198692194,
+      "enc_x_rt": 49.59154380032397,
+      "dec_x_rt": 127.67737771987288,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "wavpack -x",
+      "bytes": 176621,
+      "pct_of_wav": 40.04611784765239,
+      "enc_x_rt": 0.8823186275600795,
+      "dec_x_rt": 116.8225673477573,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "tta",
+      "bytes": 180766,
+      "pct_of_wav": 40.98593337626178,
+      "enc_x_rt": 102.47655719360655,
+      "dec_x_rt": 134.37769120360878,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_fireworks",
+      "codec": "alac",
+      "bytes": 199694,
+      "pct_of_wav": 45.27756867795503,
+      "enc_x_rt": 97.46035876940236,
+      "dec_x_rt": 128.2363731976666,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "anle level 0",
+      "bytes": 51764,
+      "pct_of_wav": 11.736697472361035,
+      "enc_x_rt": 86.41136575275861,
+      "dec_x_rt": 199.5254359842827,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "anle level 3",
+      "bytes": 50808,
+      "pct_of_wav": 11.519939053699858,
+      "enc_x_rt": 40.46727925994821,
+      "dec_x_rt": 193.25918075842048,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.6326359225923
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "anle level 6",
+      "bytes": 49980,
+      "pct_of_wav": 11.332202682725534,
+      "enc_x_rt": 39.781700226684244,
+      "dec_x_rt": 189.13026225605137,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 76.18299622536897
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "anle level 9",
+      "bytes": 48718,
+      "pct_of_wav": 11.046063431312975,
+      "enc_x_rt": 39.60903783644938,
+      "dec_x_rt": 185.73002462050763,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 73.83869589181306
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "flac -8",
+      "bytes": 62657,
+      "pct_of_wav": 14.206519077461659,
+      "enc_x_rt": 93.03185566690178,
+      "dec_x_rt": 127.03006220811552,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "flac -12",
+      "bytes": 61997,
+      "pct_of_wav": 14.056874144076328,
+      "enc_x_rt": 69.92697711949744,
+      "dec_x_rt": 126.39080071839254,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "wavpack -x",
+      "bytes": 51805,
+      "pct_of_wav": 11.74599359701073,
+      "enc_x_rt": 2.9060026846359257,
+      "dec_x_rt": 120.41870747322787,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "tta",
+      "bytes": 68642,
+      "pct_of_wav": 15.563526541569548,
+      "enc_x_rt": 102.73559625926488,
+      "dec_x_rt": 128.2551952737992,
+      "bit_exact": true
+    },
+    {
+      "file": "sfx_glass_breaking",
+      "codec": "alac",
+      "bytes": 55064,
+      "pct_of_wav": 12.48492213928769,
+      "enc_x_rt": 100.18401566903931,
+      "dec_x_rt": 126.74140463053055,
+      "bit_exact": true
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "anle level 0",
+      "bytes": 262039,
+      "pct_of_wav": 55.17098353959719,
+      "enc_x_rt": 77.80852140802568,
+      "dec_x_rt": 365.7851916974213,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "anle level 3",
+      "bytes": 256936,
+      "pct_of_wav": 54.09657274959049,
+      "enc_x_rt": 38.25193452794313,
+      "dec_x_rt": 366.74643443830354,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 81.93232775492012
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "anle level 6",
+      "bytes": 251838,
+      "pct_of_wav": 53.023214684245765,
+      "enc_x_rt": 38.13057361136551,
+      "dec_x_rt": 364.4871544182233,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.9304816329007
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "anle level 9",
+      "bytes": 245750,
+      "pct_of_wav": 51.74141713583096,
+      "enc_x_rt": 38.03374045008564,
+      "dec_x_rt": 366.09069038124477,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 76.88979749422218
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "flac -8",
+      "bytes": 275175,
+      "pct_of_wav": 57.93670177152506,
+      "enc_x_rt": 244.82941313445986,
+      "dec_x_rt": 305.9173389034969,
+      "bit_exact": true
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "flac -12",
+      "bytes": 273769,
+      "pct_of_wav": 57.640675596579065,
+      "enc_x_rt": 135.74184179019198,
+      "dec_x_rt": 305.8091224691334,
+      "bit_exact": true
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "wavpack -x",
+      "bytes": 260381,
+      "pct_of_wav": 54.8219000416879,
+      "enc_x_rt": 2.2066604230829756,
+      "dec_x_rt": 301.93584880765275,
+      "bit_exact": true
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "tta",
+      "bytes": 261609,
+      "pct_of_wav": 55.08044921866776,
+      "enc_x_rt": 276.20676793091667,
+      "dec_x_rt": 364.9851431654128,
+      "bit_exact": true
+    },
+    {
+      "file": "speech_librispeech16k",
+      "codec": "alac",
+      "bytes": 272734,
+      "pct_of_wav": 57.42276159155125,
+      "enc_x_rt": 256.72704211177563,
+      "dec_x_rt": 341.5223417995863,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music",
+      "codec": "anle level 0",
+      "bytes": 2607371,
+      "pct_of_wav": 49.26932293892872,
+      "enc_x_rt": 13.76043207818316,
+      "dec_x_rt": 18.55843751110778,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "vocal_music",
+      "codec": "anle level 3",
+      "bytes": 2552623,
+      "pct_of_wav": 48.23479548109457,
+      "enc_x_rt": 6.891094587629755,
+      "dec_x_rt": 18.843978316169512,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 83.27383311407286
+    },
+    {
+      "file": "vocal_music",
+      "codec": "anle level 6",
+      "bytes": 2497429,
+      "pct_of_wav": 47.19184033190743,
+      "enc_x_rt": 6.891173086525053,
+      "dec_x_rt": 18.72050974654606,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 80.35149283772881
+    },
+    {
+      "file": "vocal_music",
+      "codec": "anle level 9",
+      "bytes": 2442740,
+      "pct_of_wav": 46.158427748041504,
+      "enc_x_rt": 6.885203221069756,
+      "dec_x_rt": 18.80487271240404,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.58295642559158
+    },
+    {
+      "file": "vocal_music",
+      "codec": "flac -8",
+      "bytes": 2857375,
+      "pct_of_wav": 53.993440761833064,
+      "enc_x_rt": 136.22056995873191,
+      "dec_x_rt": 486.2059212204113,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music",
+      "codec": "flac -12",
+      "bytes": 2743920,
+      "pct_of_wav": 51.84957591328019,
+      "enc_x_rt": 39.05558266258944,
+      "dec_x_rt": 494.5199589698444,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music",
+      "codec": "wavpack -x",
+      "bytes": 2754413,
+      "pct_of_wav": 52.047853414103116,
+      "enc_x_rt": 0.35568540941845045,
+      "dec_x_rt": 303.97986176707195,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music",
+      "codec": "tta",
+      "bytes": 2894064,
+      "pct_of_wav": 54.686722304546535,
+      "enc_x_rt": 184.51586791838602,
+      "dec_x_rt": 474.97921974973104,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music",
+      "codec": "alac",
+      "bytes": 3075231,
+      "pct_of_wav": 58.11008454523913,
+      "enc_x_rt": 145.68782780858874,
+      "dec_x_rt": 380.47254760853656,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "anle level 0",
+      "bytes": 1731480,
+      "pct_of_wav": 32.71833861859179,
+      "enc_x_rt": 13.844303908746442,
+      "dec_x_rt": 17.73654304563509,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "anle level 3",
+      "bytes": 1695068,
+      "pct_of_wav": 32.03029131467828,
+      "enc_x_rt": 6.912684053628915,
+      "dec_x_rt": 17.778347959869794,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 83.09696765168417
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "anle level 6",
+      "bytes": 1659142,
+      "pct_of_wav": 31.351427548875886,
+      "enc_x_rt": 6.8601759015268104,
+      "dec_x_rt": 17.922448511591703,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 80.12486407097187
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "anle level 9",
+      "bytes": 1622482,
+      "pct_of_wav": 30.658693995062052,
+      "enc_x_rt": 6.9074912851531485,
+      "dec_x_rt": 18.013684941696695,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.32548210417451
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "flac -8",
+      "bytes": 1893815,
+      "pct_of_wav": 35.785848205563106,
+      "enc_x_rt": 55.10161881569446,
+      "dec_x_rt": 554.1326615993024,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "flac -12",
+      "bytes": 1872396,
+      "pct_of_wav": 35.38111116276064,
+      "enc_x_rt": 39.84478695572046,
+      "dec_x_rt": 517.1789444264053,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "wavpack -x",
+      "bytes": 1855895,
+      "pct_of_wav": 35.0693054788686,
+      "enc_x_rt": 0.36371740249951073,
+      "dec_x_rt": 291.45394448832485,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "tta",
+      "bytes": 1921916,
+      "pct_of_wav": 36.31684944930895,
+      "enc_x_rt": 188.99078545197847,
+      "dec_x_rt": 471.8444548607856,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_ragtime",
+      "codec": "alac",
+      "bytes": 2252491,
+      "pct_of_wav": 42.56345050091854,
+      "enc_x_rt": 149.98154867193347,
+      "dec_x_rt": 362.7694410088307,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "anle level 0",
+      "bytes": 1929252,
+      "pct_of_wav": 36.45547174474753,
+      "enc_x_rt": 15.073202514318325,
+      "dec_x_rt": 19.894872500692127,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "anle level 3",
+      "bytes": 1888579,
+      "pct_of_wav": 35.68690786492565,
+      "enc_x_rt": 7.894886038157481,
+      "dec_x_rt": 20.63774912305764,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 78.70780262307301
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "anle level 6",
+      "bytes": 1848273,
+      "pct_of_wav": 34.92527887910949,
+      "enc_x_rt": 7.889744702303172,
+      "dec_x_rt": 21.00292287017806,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 75.84773452601121
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "anle level 9",
+      "bytes": 1807790,
+      "pct_of_wav": 34.160305271388665,
+      "enc_x_rt": 7.6355470789716975,
+      "dec_x_rt": 22.012452175981892,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 73.98279952285071
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "flac -8",
+      "bytes": 2044122,
+      "pct_of_wav": 38.62607467236877,
+      "enc_x_rt": 145.9861588885344,
+      "dec_x_rt": 481.29253365973074,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "flac -12",
+      "bytes": 2016794,
+      "pct_of_wav": 38.10968016722354,
+      "enc_x_rt": 39.61928943599974,
+      "dec_x_rt": 567.7594484351876,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "wavpack -x",
+      "bytes": 1985263,
+      "pct_of_wav": 37.5138650639692,
+      "enc_x_rt": 0.36056138002828897,
+      "dec_x_rt": 267.26661002548855,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "tta",
+      "bytes": 2073347,
+      "pct_of_wav": 39.17831521001769,
+      "enc_x_rt": 187.2721887766872,
+      "dec_x_rt": 454.81993949186176,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_tchaikovsky",
+      "codec": "alac",
+      "bytes": 2304802,
+      "pct_of_wav": 43.55192799501444,
+      "enc_x_rt": 149.55905740169777,
+      "dec_x_rt": 376.3755466352395,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "anle level 0",
+      "bytes": 1475804,
+      "pct_of_wav": 28.65105869626582,
+      "enc_x_rt": 15.367261350659787,
+      "dec_x_rt": 22.359852426118124,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "anle level 3",
+      "bytes": 1445077,
+      "pct_of_wav": 28.054528885694662,
+      "enc_x_rt": 7.632665656653157,
+      "dec_x_rt": 22.617145856174634,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 75.90387113652338
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "anle level 6",
+      "bytes": 1414153,
+      "pct_of_wav": 27.454174543842136,
+      "enc_x_rt": 7.649048244515875,
+      "dec_x_rt": 22.71051129288782,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 73.05409803334643
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "anle level 9",
+      "bytes": 1382800,
+      "pct_of_wav": 26.845491654173845,
+      "enc_x_rt": 7.649376451195607,
+      "dec_x_rt": 23.028254652848247,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 65536,
+      "snr_db": 71.23943322934247
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "flac -8",
+      "bytes": 1702405,
+      "pct_of_wav": 33.05025977691917,
+      "enc_x_rt": 147.87363540650446,
+      "dec_x_rt": 505.6612241696084,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "flac -12",
+      "bytes": 1638980,
+      "pct_of_wav": 31.81893542909882,
+      "enc_x_rt": 39.68110812169847,
+      "dec_x_rt": 503.97164313607686,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "wavpack -x",
+      "bytes": 1584093,
+      "pct_of_wav": 30.753366655290144,
+      "enc_x_rt": 0.3075130388694755,
+      "dec_x_rt": 273.4471046333012,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "tta",
+      "bytes": 1668340,
+      "pct_of_wav": 32.388926487072894,
+      "enc_x_rt": 188.31413674390998,
+      "dec_x_rt": 462.14912248263266,
+      "bit_exact": true
+    },
+    {
+      "file": "heldout_waltz",
+      "codec": "alac",
+      "bytes": 1869654,
+      "pct_of_wav": 36.29720917934101,
+      "enc_x_rt": 147.27775435524777,
+      "dec_x_rt": 400.76989489391224,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "anle level 0",
+      "bytes": 7457068,
+      "pct_of_wav": 21.577100669436682,
+      "enc_x_rt": 3.6462989372281323,
+      "dec_x_rt": 4.641259964642374,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "anle level 3",
+      "bytes": 7300354,
+      "pct_of_wav": 21.123647146643258,
+      "enc_x_rt": 1.5987584511295652,
+      "dec_x_rt": 4.666191601552882,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 256,
+      "snr_db": 131.0458318631877
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "anle level 6",
+      "bytes": 7143534,
+      "pct_of_wav": 20.6698869117921,
+      "enc_x_rt": 1.7516212876693436,
+      "dec_x_rt": 4.568227589724477,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 256,
+      "snr_db": 128.2564264086554
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "anle level 9",
+      "bytes": 6986341,
+      "pct_of_wav": 20.21504739771891,
+      "enc_x_rt": 1.524012909205112,
+      "dec_x_rt": 4.556978913711916,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 256,
+      "snr_db": 126.52756693348067
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "flac -8",
+      "bytes": 9352457,
+      "pct_of_wav": 27.061427654351252,
+      "enc_x_rt": 36.584273217205634,
+      "dec_x_rt": 320.78316201664217,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "flac -12",
+      "bytes": 8775910,
+      "pct_of_wav": 25.39318315669323,
+      "enc_x_rt": 9.404103889057255,
+      "dec_x_rt": 255.83708291228933,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "wavpack -x",
+      "bytes": 7516823,
+      "pct_of_wav": 21.750002358210633,
+      "enc_x_rt": 0.059698105390493236,
+      "dec_x_rt": 77.6233744041564,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "tta",
+      "bytes": 12555603,
+      "pct_of_wav": 36.32976256840909,
+      "enc_x_rt": 42.653765476208235,
+      "dec_x_rt": 204.80300004394596,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_192k",
+      "codec": "alac",
+      "bytes": 17770470,
+      "pct_of_wav": 51.41903227021726,
+      "enc_x_rt": 33.08137712875931,
+      "dec_x_rt": 122.67705573007154,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "anle level 0",
+      "bytes": 6194952,
+      "pct_of_wav": 35.850205050872965,
+      "enc_x_rt": 6.805155773068236,
+      "dec_x_rt": 8.745213920075983,
+      "bit_exact": true,
+      "hash_ok": true
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "anle level 3",
+      "bytes": 6064249,
+      "pct_of_wav": 35.09382641375612,
+      "enc_x_rt": 3.338691958578279,
+      "dec_x_rt": 8.73131563104476,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 256,
+      "snr_db": 130.9907551918302
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "anle level 6",
+      "bytes": 5933893,
+      "pct_of_wav": 34.33945586663783,
+      "enc_x_rt": 3.3322876220498934,
+      "dec_x_rt": 8.735754053652887,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 256,
+      "snr_db": 128.01898110031294
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "anle level 9",
+      "bytes": 5802544,
+      "pct_of_wav": 33.57933882566203,
+      "enc_x_rt": 3.0672264790250994,
+      "dec_x_rt": 8.750372308935713,
+      "bit_exact": false,
+      "hash_ok": true,
+      "max_abs_diff_lsb": 256,
+      "snr_db": 126.30260325210344
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "flac -8",
+      "bytes": 7174791,
+      "pct_of_wav": 41.52053616350181,
+      "enc_x_rt": 64.34985125737,
+      "dec_x_rt": 377.7257049198044,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "flac -12",
+      "bytes": 6934768,
+      "pct_of_wav": 40.13152237180081,
+      "enc_x_rt": 12.128024955202717,
+      "dec_x_rt": 371.90689701035956,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "wavpack -x",
+      "bytes": 6261169,
+      "pct_of_wav": 36.23340302042199,
+      "enc_x_rt": 0.13050054464004845,
+      "dec_x_rt": 182.43745568796206,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "tta",
+      "bytes": 8359415,
+      "pct_of_wav": 48.375958660429205,
+      "enc_x_rt": 81.23337699639053,
+      "dec_x_rt": 297.87045870430296,
+      "bit_exact": true
+    },
+    {
+      "file": "vocal_music_24bit_96k",
+      "codec": "alac",
+      "bytes": 10212263,
+      "pct_of_wav": 59.09839536826808,
+      "enc_x_rt": 62.03074593196141,
+      "dec_x_rt": 217.79578667875978,
+      "bit_exact": true
+    }
+  ],
+  "robustness": {
+    "seeking": [
+      {
+        "start_s": 0.5,
+        "identical": true
+      },
+      {
+        "start_s": 3.21,
+        "identical": true
+      },
+      {
+        "start_s": 7.0,
+        "identical": true
+      },
+      {
+        "start_s": 12.345,
+        "identical": true
+      }
+    ],
+    "truncation": [
+      {
+        "cut_at": 0.1,
+        "crash": false,
+        "samples": 106496,
+        "decoded_prefix_matches": true
+      },
+      {
+        "cut_at": 0.5,
+        "crash": false,
+        "samples": 548864,
+        "decoded_prefix_matches": true
+      },
+      {
+        "cut_at": 0.9,
+        "crash": false,
+        "samples": 983040,
+        "decoded_prefix_matches": true
+      }
+    ],
+    "bit_errors": [
+      {
+        "flipped_bits": 1,
+        "crash": false,
+        "length_kept": true,
+        "reported": true,
+        "message": "/tmp/t/anle_bench/work/rob_flip.wav: 25.03 s decoded in 0.57 s (43.5x realtime), 1 damaged or missing blocks muted, PCM hash DOES NOT MATCH"
+      },
+      {
+        "flipped_bits": 10,
+        "crash": false,
+        "length_kept": true,
+        "reported": true,
+        "message": "/tmp/t/anle_bench/work/rob_flip.wav: 25.03 s decoded in 0.55 s (45.7x realtime), 10 damaged or missing blocks muted, PCM hash DOES NOT MATCH"
+      },
+      {
+        "flipped_bits": 100,
+        "crash": false,
+        "length_kept": true,
+        "reported": true,
+        "message": "/tmp/t/anle_bench/work/rob_flip.wav: 25.03 s decoded in 0.28 s (88.1x realtime), 72 damaged or missing blocks muted, PCM hash DOES NOT MATCH"
+      }
+    ],
+    "stdin_encode_identical": true
+  }
+}

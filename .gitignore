@@ -9,3 +9,5 @@ python/runs/
 *.y4m
 *.yuv
 *.ivf
+anle/build/
+*.anne
