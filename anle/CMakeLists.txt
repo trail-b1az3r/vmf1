@@ -9,10 +9,18 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # ANLE uses only the range coder header from ANCLE (../ancle/src/rangecoder.h).
-add_library(anle STATIC src/anle.cpp src/psy.cpp src/file.cpp src/util.cpp)
-target_include_directories(anle PUBLIC src)
+set(ANLE_SOURCES src/anle.cpp src/psy.cpp src/file.cpp src/util.cpp src/capi.cpp)
+add_library(anle STATIC ${ANLE_SOURCES})
+target_include_directories(anle PUBLIC src include)
+# Shared library with the C API (include/anle/anle.h), for FFmpeg and other C programs.
+add_library(anle_shared SHARED ${ANLE_SOURCES})
+target_include_directories(anle_shared PUBLIC src include)
+target_compile_definitions(anle_shared PRIVATE ANLE_BUILD_SHARED)
+set_target_properties(anle_shared PROPERTIES OUTPUT_NAME anle VERSION ${PROJECT_VERSION} SOVERSION 0
+                      CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC)
   target_compile_options(anle PRIVATE -Wall -Wextra)
+  target_compile_options(anle_shared PRIVATE -Wall -Wextra)
 endif()
 
 add_executable(anle_cli tools/anle_cli.cpp)
@@ -22,4 +30,6 @@ target_link_libraries(anle_cli PRIVATE anle)
 add_executable(anle_tests tests/test_anle.cpp)
 target_link_libraries(anle_tests PRIVATE anle)
 
-install(TARGETS anle_cli)
+include(GNUInstallDirs)
+install(TARGETS anle_cli anle_shared)
+install(FILES include/anle/anle.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/anle)

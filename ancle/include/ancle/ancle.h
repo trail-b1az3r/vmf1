@@ -88,6 +88,13 @@ ANCLE_API int ancle_decoder_info(const ancle_decoder* d, ancle_stream_info* info
  * status (optional): 0 ok, 1 concealed (corrupt packet), 2 skipped until next keyframe. */
 ANCLE_API int ancle_decoder_decode(ancle_decoder* d, const uint8_t* pkt, size_t size, float* out, int max_layers,
                                    int* status);
+/* Like ancle_decoder_decode, for packets that carry their frame index (k for the packet at
+ * pts k*1024 - pre_skip). Frames missing before `frame_index` are concealed, so out must hold
+ * (max_gap + 1) * 1024 * channels floats; at most `max_gap` missing frames are filled in.
+ * corrupt != 0 marks a packet whose container checksum failed: it is concealed. Returns samples per
+ * channel written, or -1 on error. */
+ANCLE_API int ancle_decoder_decode_at(ancle_decoder* d, int64_t frame_index, const uint8_t* pkt, size_t size,
+                                      int corrupt, float* out, int max_gap, int max_layers, int* status);
 /* Call before feeding a keyframe after a seek; `discard` samples of valid output are dropped. */
 ANCLE_API void ancle_decoder_seek_reset(ancle_decoder* d, int64_t keyframe_index, int64_t discard);
 

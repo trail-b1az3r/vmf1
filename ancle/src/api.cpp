@@ -134,6 +134,21 @@ int ancle_decoder_decode(ancle_decoder* d, const uint8_t* pkt, size_t size, floa
     memcpy(out, d->buf.data(), d->buf.size() * sizeof(float));
     return (int)(d->buf.size() / d->d->header().channels);
 }
+int ancle_decoder_decode_at(ancle_decoder* d, int64_t idx, const uint8_t* pkt, size_t size, int corrupt, float* out,
+                            int maxGap, int maxLayers, int* status) {
+    d->buf.clear();
+    PacketStatus s;
+    try {
+        // Clamp the concealed gap to what the caller's buffer holds.
+        int64_t next = d->d->framesDecoded();
+        if (maxGap < 0) maxGap = 0;
+        if (idx - next > maxGap) d->d->resetForSeek(idx, 0);
+        s = d->d->decodeFrame(idx, pkt, size, d->buf, maxLayers, corrupt == 0);
+    } catch (...) { return -1; }
+    if (status) *status = s == PacketStatus::Ok ? 0 : (s == PacketStatus::Concealed ? 1 : 2);
+    memcpy(out, d->buf.data(), d->buf.size() * sizeof(float));
+    return (int)(d->buf.size() / d->d->header().channels);
+}
 void ancle_decoder_seek_reset(ancle_decoder* d, int64_t k, int64_t discard) { d->d->resetForSeek(k, discard); }
 
 int ancle_encode_wav_file(const char* in, const char* out, const ancle_encoder_config* cfg, char* err, size_t errlen) {
