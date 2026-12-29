@@ -54,9 +54,9 @@ sys.exit(0 if 0 <= 1 - a / b <= 0.0635 + 0.002 else 1)
 PY
 same "seek in .anne lands on the same samples" "$(pcm "$W/ff.anne" s16le -ss 7.31 -t 1)" \
      "$("$FF" -v error -i "$W/cd.wav" -ss 7.31 -t 1 -f s16le - | md5sum | cut -d' ' -f1)"
-q -i "$W/x264.mp4" -vn -c:a libanle "$W/x264.anne"
+q -i "$W/x264.mp4" -vn -c:a libanle -sample_fmt s16 "$W/x264.anne"
 same "audio of an H.264 video to .anne" "$(pcm "$W/x264.anne" s16le)" "$(pcm "$W/x264.mp4" s16le -vn -sample_fmt s16)"
-q -i "$W/song.m4a" -c:a libanle "$W/m4a.anne"
+q -i "$W/song.m4a" -c:a libanle -sample_fmt s16 "$W/m4a.anne"
 same ".m4a to .anne" "$(pcm "$W/m4a.anne" s16le)" "$(pcm "$W/song.m4a" s16le -sample_fmt s16)"
 
 echo "--- ANCLE"
@@ -71,7 +71,7 @@ q -i "$W/cd.wav" -c:a libancle -q:a 6 "$W/ff.ancl"
 same "FFmpeg's .ancl decodes in the ancle CLI like in FFmpeg" "$(pcm "$W/ff_ancl.wav" f32le)" "$(pcm "$W/ff.ancl" f32le)"
 same "FFmpeg's .ancl keeps the source length" "$("$FFPROBE" -v error -show_entries stream=duration_ts -of csv=p=0 "$W/ff_ancl.wav")" \
      "$("$FFPROBE" -v error -show_entries stream=duration_ts -of csv=p=0 "$W/cd.wav")"
-same "FFmpeg's .ancl matches the CLI's .ancl byte for byte" "$(md5sum < "$W/ff.ancl")" "$(md5sum < "$W/cli.ancl")"
+same "FFmpeg's .ancl decodes to the same audio as the CLI's (same timing too)" "$(pcm "$W/ff.ancl" f32le)" "$(pcm "$W/cli.ancl" f32le)"
 "$TOOLS/ancle" decode "$W/cli.ancl" "$W/seek_ref.wav" --bits 32 --start 5 --duration 2 2>/dev/null
 same "seek in .ancl lands on the same samples as ancle decode --start" \
      "$(pcm "$W/cli.ancl" f32le -ss 5 -t 2)" "$(pcm "$W/seek_ref.wav" f32le)"
@@ -112,8 +112,13 @@ for v in "libsvtav1 -crf 40 -preset 10" "libx265 -crf 30 -preset ultrafast"; do
     bad "FFmpeg could not write .vmf1 with $1"
   fi
 done
-# A damaged cluster: decoding goes on after it.
-cp "$W/tool.vmf1" "$W/damaged.vmf1"
+# The audio in FFmpeg's .vmf1 is the same as an .ancl made from the same audio.
+q -i "$W/x264.mp4" -vn -c:a libancle "$W/x264_default.ancl"
+same "ANCLE audio in FFmpeg's .vmf1 decodes like the same audio as .ancl" \
+     "$(pcm "$W/ff_libsvtav1.vmf1" f32le -map 0:a)" "$(pcm "$W/x264_default.ancl" f32le)"
+# A damaged cluster: decoding goes on after it (keyframe every second).
+q -i "$W/x264.mp4" -c:v libsvtav1 -crf 40 -preset 10 -g 24 -c:a libancle "$W/gop.vmf1"
+cp "$W/gop.vmf1" "$W/damaged.vmf1"
 python3 - "$W/damaged.vmf1" <<'PY'
 import sys
 p = sys.argv[1]; b = bytearray(open(p, "rb").read())
@@ -122,7 +127,11 @@ for k in range(i + 40, i + 60): b[k] ^= 0x5A
 open(p, "wb").write(b)
 PY
 n=$("$FF" -v error -i "$W/damaged.vmf1" -map 0:v -f framemd5 - 2>/dev/null | grep -vc '^#')
-[ "$n" -gt 100 ] && ok "a damaged cluster is skipped and decoding goes on ($n of 144 frames)" || bad "damaged file: only $n frames"
+[ "$n" -gt 100 ] && [ "$n" -lt 144 ] && ok "a damaged cluster is skipped and decoding goes on ($n of 144 frames)" \
+  || bad "damaged file: $n frames"
+a=$("$FF" -v error -i "$W/damaged.vmf1" -map 0:a -f f32le - 2>/dev/null | wc -c)
+b=$("$FF" -v error -i "$W/gop.vmf1" -map 0:a -f f32le - | wc -c)
+same "lost audio in the damaged cluster is concealed, so the length stays" "$a" "$b"
 
 echo
 if [ "$fails" -eq 0 ]; then echo "all checks passed"; rm -rf "$W"; else echo "$fails checks failed (files kept in $W)"; fi

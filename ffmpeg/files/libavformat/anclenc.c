@@ -198,6 +198,8 @@ const FFOutputFormat ff_ancl_muxer = {
     .p.name           = "ancl",
     .p.long_name      = NULL_IF_CONFIG_SMALL("ANCLE (Advanced Neural Compression Lossy Encoder)"),
     .p.extensions     = "ancl",
+    /* packet k sits at k*1024 - pre_skip: the first packet's pts is negative by design */
+    .p.flags          = AVFMT_TS_NEGATIVE,
     .priv_data_size   = sizeof(AnclMuxContext),
     .p.audio_codec    = AV_CODEC_ID_ANCLE,
     .p.video_codec    = AV_CODEC_ID_NONE,

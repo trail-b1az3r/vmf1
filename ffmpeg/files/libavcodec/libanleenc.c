@@ -66,6 +66,9 @@ static av_cold int libanle_encode_init(AVCodecContext *avctx)
         s->bits = s->bits_opt;
     }
     s->shift = (avctx->sample_fmt == AV_SAMPLE_FMT_S16 ? 16 : 32) - s->bits;
+    if (s->bits == 32 && !avctx->bits_per_raw_sample && !s->bits_opt)
+        av_log(avctx, AV_LOG_INFO, "Storing 32-bit samples. For audio decoded from a lossy format "
+               "(AAC, MP3, Opus), -sample_fmt s16 gives a much smaller file.\n");
 
     cfg.sample_rate = avctx->sample_rate;
     cfg.channels    = s->channels;
