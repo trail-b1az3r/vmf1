@@ -39,7 +39,7 @@ Trailer
 | size | u32 | bytes that follow in this track entry (lets readers skip unknown fields) |
 | track_id | u8 | referenced by packets |
 | kind | u8 | 1 video, 2 audio |
-| codec | 4 bytes | `av01` AV1, `av02` AV2, `hvc1` HEVC, `ancl` ANCLE |
+| codec | 4 bytes | `av01` AV1, `av02` AV2, `hvc1` HEVC, `ancl` ANCLE, `anle` ANLE |
 | timebase | u32 num, u32 den | one timestamp tick = num/den seconds |
 | codec_private | u32 length + bytes | see below |
 | width, height | u16, u16 | video |
@@ -65,6 +65,10 @@ Trailer
 * `hvc1`: the HEVCDecoderConfigurationRecord (`hvcC`) with VPS/SPS/PPS. Packets are
   length-prefixed NAL units (the length size is in the `hvcC`), one access unit per packet.
 * `ancl`: the ANCLE stream header (see `ANCLE_BITSTREAM.md`). Packets are ANCLE packets.
+* `anle`: the 51-byte ANLE header (see `ANLE.md`). A packet is a `u32` frame count followed by
+  one ANLE block; every packet is a keyframe. Timebase `1/sample_rate`, packet pts = first frame.
+  Written by the FFmpeg fork (`ffmpeg/`); the Python `vmf1` tool and the mpv fork do not read
+  ANLE tracks yet.
 
 ### Cluster
 

@@ -191,14 +191,12 @@ static int make_private(AVFormatContext *s, int i, const uint8_t *ed, int ed_siz
         t->priv_size = avio_close_dyn_buf(dyn, &t->priv);
         t->annexb = is_annexb(ed, ed_size);
         break;
-    case AV_CODEC_ID_ANCLE:
-    case AV_CODEC_ID_ANLE:
-        if (!ed_size) {
+    default:
+        if ((par->codec_id == AV_CODEC_ID_ANCLE || par->codec_id == AV_CODEC_ID_ANLE) && !ed_size) {
             av_log(s, AV_LOG_ERROR, "Stream %d: the %s stream header is missing\n", i, t->fourcc);
             return AVERROR(EINVAL);
         }
-        /* fall through */
-    default: /* AV2: empty in VMF1 version 1, the sequence header travels in-band */
+        /* AV2: empty in VMF1 version 1, the sequence header travels in-band */
         if (par->codec_id == AV_CODEC_ID_AV2)
             ed_size = 0;
         if (ed_size) {
@@ -399,10 +397,12 @@ static int add_packet(AVFormatContext *s, AVPacket *pkt)
     if (!pkt->size)
         return 0;
     if (st->codecpar->codec_id == AV_CODEC_ID_AV1) {
-        if ((ret = ff_av1_filter_obus_buf(pkt->data, &data, &size, NULL)) < 0)
+        uint8_t *out = NULL;
+        int offset = 0;
+        if ((ret = ff_av1_filter_obus_buf(pkt->data, &out, &size, &offset)) < 0)
             return ret;
-        if (!data && size == pkt->size)
-            data = av_memdup(pkt->data, size);
+        /* out is a new buffer only when OBUs were dropped; otherwise it points into pkt */
+        data = out != pkt->data ? out : av_memdup(pkt->data + offset, size);
     } else if (st->codecpar->codec_id == AV_CODEC_ID_HEVC && (t->annexb || is_annexb(pkt->data, pkt->size))) {
         if ((ret = ff_hevc_annexb2mp4_buf(pkt->data, &data, &size, 0, NULL)) < 0)
             return ret;
@@ -594,7 +594,8 @@ const FFOutputFormat ff_vmf1_muxer = {
     .p.audio_codec    = AV_CODEC_ID_ANCLE,
     .p.video_codec    = AV_CODEC_ID_AV1,
     .p.subtitle_codec = AV_CODEC_ID_NONE,
-    .p.flags          = AVFMT_GLOBALHEADER | AVFMT_ALLOW_FLUSH,
+    .p.flags          = AVFMT_GLOBALHEADER,
+    .flags_internal   = FF_OFMT_FLAG_ALLOW_FLUSH,
     .p.priv_class     = &vmf1_muxer_class,
     .query_codec      = vmf1_query_codec,
     .init             = vmf1_init,

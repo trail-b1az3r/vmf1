@@ -110,8 +110,6 @@ static int libanle_encode_frame(AVCodecContext *avctx, AVPacket *pkt, const AVFr
         if (s->flushed)
             return 0;
         s->flushed = 1;
-        if ((ret = ff_get_encode_buffer(avctx, pkt, 0, 0)) < 0)
-            return ret;
         side = av_packet_new_side_data(pkt, AV_PKT_DATA_NEW_EXTRADATA, ANLE_HEADER_SIZE);
         if (!side)
             return AVERROR(ENOMEM);

@@ -21,6 +21,7 @@ wait for the software encoder and decoder to be tested and approved.
 | Python bindings | `python/ancle/` | ctypes over libancle |
 | ANLE lossless codec and `anle` tool | `anle/` | bit-exact on every test file; see `docs/ANLE.md` |
 | VMF1 container and `vmf1` tool | `python/vmf1/` | AV1 / HEVC / AV2 software tested; hardware back ends probed but untested (no GPU in the build machine) |
+| FFmpeg fork: `libancle`/`libanle` codecs, `.vmf1`/`.ancl`/`.anne` demuxers and muxers | `ffmpeg/` | patches FFmpeg 9.1; see `ffmpeg/README.md` |
 | Amplitude Audio SDK codec plugin | `amplitude/` | codec interface tested against SDK sources; not yet run inside a full engine |
 | Benchmarks and robustness tests | `python/bench/` | results in `docs/BENCHMARKS.md` |
 
@@ -59,6 +60,7 @@ to install yourself.
 * `docs/BUILDING.md` — dependencies, build and usage commands
 * `docs/TRAINING.md` — training, evaluating and exporting ANCLE-LM
 * `docs/BENCHMARKS.md` — measured quality, size, speed and robustness, and how to rerun them
+* `ffmpeg/README.md` — building and using the FFmpeg fork
 * `amplitude/README.md` — the Amplitude plugin
 
 ## Licence

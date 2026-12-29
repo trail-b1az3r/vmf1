@@ -29,6 +29,7 @@
 #include "libavutil/mem.h"
 #include "avformat.h"
 #include "avio_internal.h"
+#include "internal.h"
 #include "mux.h"
 
 #define ANLE_HEADER_SIZE 51

@@ -100,6 +100,21 @@ A decoder that meets a block with a bad CRC, or a gap in the frame numbers, outp
 right length, keeps going, and reports it. `anle test` and a full `anle decode` exit with status 3
 when the PCM hash does not match.
 
+## C API and FFmpeg
+
+`anle/include/anle/anle.h` is a small C API over the codec (header parsing, block decode, block
+encode with the 6.35 % cap, final header with the PCM hash), built as `libanle.so` and installed
+with `cmake --install`. The FFmpeg fork in `ffmpeg/` uses it for its `libanle` decoder and encoder
+and its `.anne` demuxer and muxer:
+
+```bash
+ffmpeg -i song.flac -c:a libanle song.anne
+ffmpeg -i song.anne song.wav
+```
+
+In FFmpeg a packet is a `u32le` frame count followed by one block payload, and the extradata is
+the 51-byte header.
+
 ## Measured results
 
 Measured on 29 Dec 2026 on the build machine (4 vCPU Intel Xeon at 2.1 GHz) with
