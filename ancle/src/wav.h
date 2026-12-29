@@ -20,6 +20,7 @@ class WavReader {
 public:
     ~WavReader();
     bool open(const std::string& path, std::string* err);  // "-" = stdin
+    bool open(FILE* f, bool own, std::string* err);         // e.g. a pipe from FFmpeg
     // Reads up to maxFrames interleaved frames; returns frames read (0 at the end).
     size_t read(float* out, size_t maxFrames);
     uint32_t sampleRate() const { return rate_; }

@@ -81,9 +81,37 @@ def cmd_encode(a):
 
 
 
+def _anle_tool():
+    """The `anle` encoder: $VMF1_ANLE, this checkout's anle/build/anle, or `anle` on PATH."""
+    import shutil
+    cand = [os.environ.get("VMF1_ANLE"), str(Path(__file__).resolve().parents[2] / "anle" / "build" / "anle"),
+            shutil.which("anle")]
+    for c in cand:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+
 def cmd_convert(a):
-    """Convert any FFmpeg-decodable media (including H.264/x264 and HEVC/x265) to ANCLE or VMF1."""
+    """Convert any FFmpeg-decodable media (including H.264/x264 and HEVC/x265) to ANCLE, ANLE or VMF1."""
     suffix = Path(a.output).suffix.lower()
+    if suffix == ".anne":
+        # ANLE (lossless). The anle tool decodes the first audio stream through FFmpeg itself and
+        # writes the canonical .anne file (header, CRC'd blocks, index, PCM hash).
+        tool = _anle_tool()
+        if not tool:
+            raise RuntimeError("the anle tool is not built; build it with: cmake -S anle -B anle/build && "
+                               "cmake --build anle/build (or set VMF1_ANLE)")
+        cmd = [tool, "encode", a.input, a.output, "--level", str(a.anle_level)]
+        if a.audio_bits:
+            cmd += ["--bits", str(a.audio_bits)]
+        if a.verbose:
+            print("[vmf1] " + " ".join(cmd), file=sys.stderr)
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        if p.returncode:
+            raise RuntimeError("ANLE encode failed: " + (p.stderr.strip()[-1200:] or "unknown error"))
+        print(p.stderr.strip().splitlines()[-1])
+        return 0
     if suffix == ".vmf1":
         # video.encode() decodes the source through FFmpeg, so H.264/x264 and
         # HEVC/x265 inputs are supported without relying on the source encoder.
@@ -95,7 +123,8 @@ def cmd_convert(a):
             audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose)
         return cmd_encode(args)
     if suffix != ".ancl":
-        raise ValueError("output extension must be .ancl (ANCLE audio) or .vmf1 (video + ANCLE audio)")
+        raise ValueError("output extension must be .ancl (ANCLE audio), .anne (ANLE lossless audio) "
+                         "or .vmf1 (video + ANCLE audio)")
 
     # ANCLE is the audio codec/container. Decode the input audio to a temporary
     # PCM WAV, then let libancle write the canonical .ancl header, CRC pages,
@@ -378,7 +407,7 @@ def main(argv=None):
     e.add_argument("--title")
     e.add_argument("-v", "--verbose", action="store_true")
 
-    c = sub.add_parser("convert", help="convert H.264/H.265 media to ANCLE .ancl or VMF1 .vmf1")
+    c = sub.add_parser("convert", help="convert H.264/H.265 video or .m4a/other audio to .ancl, .anne or .vmf1")
     c.add_argument("input")
     c.add_argument("output")
     c.add_argument("--video", default="av1-sw", choices=list(video.BACKENDS))
@@ -396,6 +425,9 @@ def main(argv=None):
     c.add_argument("--audio-model")
     c.add_argument("--audio-channels", type=int)
     c.add_argument("--audio-rate", type=int)
+    c.add_argument("--anle-level", type=int, default=0, help=".anne output: 0 lossless, 1..9 nearly lossless")
+    c.add_argument("--audio-bits", type=int, choices=[16, 24, 32],
+                   help=".anne output: bit depth to decode the source to (default: the source's; 16 for AAC)")
     c.add_argument("--title")
     c.add_argument("-v", "--verbose", action="store_true")
 

@@ -27,6 +27,7 @@ class WavIn {
 public:
     ~WavIn();
     bool open(const std::string& path, PcmInfo& info, std::string* err);
+    bool open(FILE* f, bool own, PcmInfo& info, std::string* err);  // e.g. a pipe from FFmpeg
     size_t read(int32_t* out, size_t frames);  // interleaved, sign-extended
 
 private:

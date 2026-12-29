@@ -10,6 +10,7 @@
 #include "../src/anle.h"
 #include "../src/file.h"
 #include "../src/util.h"
+#include "../../ancle/src/ffpipe.h"
 
 using namespace anle;
 
@@ -23,10 +24,14 @@ static void usage() {
             "                     lossless size (level 9: at most 6.35%%)\n"
             "      --block N      frames per block (default 8192; each block is a seek point)\n"
             "      --effort N     0..9 predictor search effort (default 5)\n"
+            "      --bits N       non-WAV input only: decode to 16, 24 or 32-bit (default: the source's\n"
+            "                     depth; 16 for lossy sources such as AAC)\n"
             "  anle decode IN.anne OUT.wav [--start SEC] [--duration SEC]\n"
             "  anle test IN.anne            decode everything and check the stored PCM hash\n"
             "  anle info IN.anne\n\n"
-            "IN.wav / OUT.wav may be '-' for stdin/stdout. Integer PCM WAV, 8/16/24/32-bit, 1..8 channels.\n",
+            "IN.wav / OUT.wav may be '-' for stdin/stdout. Integer PCM WAV, 8/16/24/32-bit, 1..8 channels.\n"
+            "IN may also be any file FFmpeg reads (an H.264/x264 or H.265/x265 video, .m4a, .flac, ...):\n"
+            "its first audio stream is decoded with FFmpeg (needs ffmpeg and ffprobe on PATH).\n",
             kVersion);
 }
 
@@ -38,6 +43,7 @@ static int cmdEncode(int argc, char** argv) {
     if (argc < 2) { usage(); return 2; }
     std::string in = argv[0], out = argv[1];
     EncoderConfig cfg;
+    int forceBits = 0;  // non-WAV input: bit depth to decode to (0 = chosen from the source)
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
         auto val = [&]() -> const char* {
@@ -47,6 +53,7 @@ static int cmdEncode(int argc, char** argv) {
         if (a == "--level") cfg.level = atoi(val());
         else if (a == "--block") cfg.block_size = (uint32_t)atoi(val());
         else if (a == "--effort") cfg.effort = atoi(val());
+        else if (a == "--bits") forceBits = atoi(val());
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
     if (cfg.level < 0 || cfg.level > 9) { fprintf(stderr, "--level must be 0..9\n"); return 2; }
@@ -54,7 +61,27 @@ static int cmdEncode(int argc, char** argv) {
     WavIn wi;
     PcmInfo pi;
     std::string err;
-    if (!wi.open(in, pi, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    ancle::FfmpegPipe ff;
+    bool viaFfmpeg = !ancle::looksLikeWav(in);
+    if (viaFfmpeg) {
+        // Not WAV (e.g. an x264/x265 video or an .m4a): decode its first audio stream with FFmpeg,
+        // at a bit depth that keeps everything the decoder outputs.
+        if (forceBits && forceBits != 16 && forceBits != 24 && forceBits != 32) {
+            fprintf(stderr, "--bits must be 16, 24 or 32\n");
+            return 2;
+        }
+        std::string fmt = forceBits ? "s" + std::to_string(forceBits) : ancle::FfmpegPipe::integerFormatFor(in);
+        FILE* p = ff.open(in, fmt, &err);
+        if (!p || !wi.open(p, false, pi, &err)) {
+            ff.finish(nullptr);
+            fprintf(stderr, "error: %s\n", err.empty() ? "FFmpeg could not read the input" : err.c_str());
+            return 1;
+        }
+        fprintf(stderr, "%s: reading the first audio stream through FFmpeg as %d-bit PCM\n", in.c_str(), pi.bits);
+    } else if (!wi.open(in, pi, &err)) {
+        fprintf(stderr, "error: %s\n", err.c_str());
+        return 1;
+    }
     Header h;
     h.sample_rate = pi.sample_rate;
     h.channels = pi.channels;
@@ -90,6 +117,7 @@ static int cmdEncode(int argc, char** argv) {
         blocks++;
     }
     double secs = now() - t0;
+    if (viaFfmpeg && !ff.finish(&err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     uint8_t d[32];
     hash.final(d);
     h.total_frames = frames;

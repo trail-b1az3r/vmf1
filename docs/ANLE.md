@@ -26,7 +26,18 @@ ninja -C anle/build
 ./anle/build/anle decode song.anne out.wav
 ./anle/build/anle decode song.anne - --start 60 | ffplay -nodisp -autoexit -
 ffmpeg -i song.flac -f wav - | ./anle/build/anle encode - song.anne
+./anle/build/anle encode movie.mp4 movie.anne               # audio of an H.264/x264 or H.265/x265 video
+./anle/build/anle encode album.m4a album.anne               # .m4a (AAC or ALAC), or anything FFmpeg reads
+PYTHONPATH=python python3 -m vmf1 convert movie.mkv movie.anne   # the same through the vmf1 tool
 ```
+
+Input that isn't WAV goes through FFmpeg (`ffmpeg` and `ffprobe` must be on `PATH`): ANLE codes the
+first audio stream at the source's own bit depth, for example 24-bit for a 24-bit ALAC file. Lossy
+sources such as AAC are decoded to 16-bit by default, which is what they are normally played at;
+`--bits 24` keeps more of the decoder's output. The result is a lossless copy of what FFmpeg
+decodes, sample for sample, but it can't bring back what the lossy encoder removed, and it is
+usually several times bigger than the AAC it came from (about 700 kbit/s against 128–256 kbit/s
+for CD-rate stereo).
 
 Options: `--block N` (frames per block, default 8192; every block is a seek point) and
 `--effort N` (0–9, how many predictor orders are measured; default 5). Floating-point WAV is

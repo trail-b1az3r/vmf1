@@ -10,6 +10,7 @@
 #include "decoder.h"
 #include "encoder.h"
 #include "wav.h"
+#include "ffpipe.h"
 
 using namespace ancle;
 
@@ -33,7 +34,9 @@ static void usage() {
             "                                [--start SEC] [--duration SEC]\n"
             "  ancle info IN.ancl\n"
             "  ancle strip IN.ancl OUT.ancl --layers N   (drop enhancement layers, no re-encode)\n\n"
-            "IN.wav may be '-' for stdin, e.g.  ffmpeg -i song.flac -f wav - | ancle encode - song.ancl\n",
+            "IN.wav may be '-' for stdin, e.g.  ffmpeg -i song.flac -f wav - | ancle encode - song.ancl\n"
+            "IN may also be any file FFmpeg reads (an H.264/x264 or H.265/x265 video, .m4a, ...): its\n"
+            "first audio stream is decoded with FFmpeg (needs ffmpeg on PATH).\n",
             "0.1.0");
 }
 
@@ -67,7 +70,20 @@ static int cmdEncode(int argc, char** argv) {
     if (c.bitrate_mode == 2 && c.bitrate == 0) { fprintf(stderr, "--cbr needs --bitrate\n"); return 2; }
     WavReader w;
     std::string err;
-    if (!w.open(in, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    FfmpegPipe ff;
+    bool viaFfmpeg = !looksLikeWav(in);
+    if (viaFfmpeg) {
+        // Not WAV (e.g. an x264/x265 video or an .m4a): decode its first audio stream with FFmpeg.
+        FILE* p = ff.open(in, "f32", &err);
+        if (!p || !w.open(p, false, &err)) {
+            ff.finish(nullptr);
+            fprintf(stderr, "error: %s\n", err.empty() ? "FFmpeg could not read the input" : err.c_str());
+            return 1;
+        }
+    } else if (!w.open(in, &err)) {
+        fprintf(stderr, "error: %s\n", err.c_str());
+        return 1;
+    }
     c.sample_rate = w.sampleRate();
     c.channels = w.channels();
     c.channel_mask = w.channelMask();
@@ -89,6 +105,7 @@ static int cmdEncode(int argc, char** argv) {
         }
         enc.flush();
         while (enc.pop(p)) wr.write(p.data, p.frame_index, p.keyframe);
+        if (viaFfmpeg && !ff.finish(&err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
         if (!wr.close(frames, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
         double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         double dur = (double)frames / w.sampleRate();

@@ -14,10 +14,15 @@ WavIn::~WavIn() {
 }
 
 bool WavIn::open(const std::string& path, PcmInfo& info, std::string* err) {
+    FILE* f = path == "-" ? stdin : fopen(path.c_str(), "rb");
+    if (!f) { if (err) *err = "cannot open " + path; return false; }
+    return open(f, path != "-", info, err);
+}
+
+bool WavIn::open(FILE* f, bool own, PcmInfo& info, std::string* err) {
     auto fail = [&](const std::string& m) { if (err) *err = m; return false; };
-    f_ = path == "-" ? stdin : fopen(path.c_str(), "rb");
-    own_ = path != "-";
-    if (!f_) return fail("cannot open " + path);
+    f_ = f;
+    own_ = own;
     uint8_t h[12];
     if (fread(h, 1, 12, f_) != 12 || memcmp(h, "RIFF", 4) != 0 || memcmp(h + 8, "WAVE", 4) != 0)
         return fail("not a RIFF/WAVE file (convert other formats with ffmpeg first)");

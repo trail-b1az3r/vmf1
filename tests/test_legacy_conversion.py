@@ -80,6 +80,49 @@ class LegacyConversionTests(unittest.TestCase):
                     ])
                     self.assertEqual(parsed.returncode, 0, parsed.stderr)
 
+                    anne = tmp / (source_encoder + ".anne")
+                    anle_tool = ROOT / "anle" / "build" / "anle"
+                    if anle_tool.exists():
+                        lossless = run([PYTHON, "-m", "vmf1", "convert", str(source), str(anne)])
+                        self.assertEqual(lossless.returncode, 0, lossless.stderr)
+                        tested = run([str(anle_tool), "test", str(anne)])
+                        self.assertEqual(tested.returncode, 0, tested.stderr)
+                        self.assertIn("PCM hash matches", tested.stderr)
+                        # The .anne must hold exactly what FFmpeg decodes from the source at 16 bits.
+                        ref = tmp / "ref.wav"
+                        dec = tmp / "dec.wav"
+                        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-map", "0:a:0",
+                                        "-c:a", "pcm_s16le", str(ref)], check=True)
+                        subprocess.run([str(anle_tool), "decode", str(anne), str(dec)], check=True,
+                                       capture_output=True)
+                        same = run([PYTHON, "-c",
+                                    "import sys,soundfile as sf,numpy as np;"
+                                    "a,_=sf.read(sys.argv[1],dtype='int16');b,_=sf.read(sys.argv[2],dtype='int16');"
+                                    "sys.exit(0 if np.array_equal(a,b) else 1)", str(ref), str(dec)])
+                        self.assertEqual(same.returncode, 0, "ANLE output differs from FFmpeg's decode")
+
+    def test_m4a_to_anne_and_ancl(self):
+        anle_tool = ROOT / "anle" / "build" / "anle"
+        if not anle_tool.exists():
+            self.skipTest("anle is not built")
+        with tempfile.TemporaryDirectory(prefix="vmf1-m4a-test-") as directory:
+            tmp = Path(directory)
+            for name, codec in (("aac", ["-c:a", "aac", "-b:a", "128k"]), ("alac", ["-c:a", "alac"])):
+                with self.subTest(codec=name):
+                    src = tmp / (name + ".m4a")
+                    made = subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i",
+                                           "sine=frequency=330:sample_rate=44100:duration=2", "-ac", "2",
+                                           *codec, str(src)], text=True, capture_output=True)
+                    if made.returncode:
+                        self.skipTest("could not make an .m4a: " + made.stderr[-300:])
+                    for ext in (".anne", ".ancl"):
+                        out = tmp / (name + ext)
+                        r = run([PYTHON, "-m", "vmf1", "convert", str(src), str(out)])
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                        self.assertGreater(out.stat().st_size, 64)
+                    tested = run([str(anle_tool), "test", str(tmp / (name + ".anne"))])
+                    self.assertIn("PCM hash matches", tested.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
