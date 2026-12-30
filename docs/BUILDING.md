@@ -26,6 +26,10 @@ ninja -C ancle/build
 ```
 
 Results: `ancle/build/ancle` (CLI), `libancle.a`, `libancle.so` (used by the Python bindings).
+With the Vulkan headers installed (Arch: `vulkan-headers`, Debian/Ubuntu: `libvulkan-dev`) the GPU
+back end is built in; at run time it needs a Vulkan driver and `libvulkan.so.1`, and without them
+decoding stays on the CPU. `-DANCLE_VULKAN=OFF` leaves it out. Only editing
+`src/gpu/synth.comp` needs `glslangValidator` (the command is at the top of that file).
 
 ```bash
 ffmpeg -i song.flac -f wav - | ./ancle/build/ancle encode - song.ancl -q 6

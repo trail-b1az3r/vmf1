@@ -7,9 +7,9 @@ entropy coder is helped by a small, purpose-trained, integer-only neural token m
 ANCLE is lossy; it never claims to be lossless. **ANLE** (Advanced Next Lossless Encoder) is its
 lossless sibling for `.anne` files, with optional nearly lossless levels that save at most 6.35 %.
 
-Status: **software version, ready for testing.** Hardware-specific ANCLE kernels (NVIDIA Pascal /
-Ampere / Ada / Blackwell, Intel CPU and iGPU generations) have not been started on purpose; they
-wait for the software encoder and decoder to be tested and approved.
+Status: **tested software version with hardware back ends.** ANCLE decoding uses SIMD kernels
+(AVX2, AVX-VNNI, AVX-512 VNNI) and all CPU threads, with identical output, and can run its inverse
+MDCT on a Vulkan GPU; see `docs/HARDWARE.md` for what runs where and measured speeds.
 
 ## What's here
 
@@ -44,6 +44,8 @@ python3 -m vmf1 encode clip.mkv clip.vmf1 --video av1-sw --audio-bitrate 128
 python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw  # decode H.264/x264 or HEVC/x265, encode VMF1 + ANCLE audio
 python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128  # extract any FFmpeg-supported audio and encode ANCLE
 python3 -m vmf1 convert song.m4a song.ancl --audio-denoise 4    # tags and cover art carry over; noise reduction is optional
+./ancle/build/ancle backends                                   # CPU kernel and GPUs in use
+./ancle/build/ancle decode song.ancl song.wav --gpu            # inverse MDCT on the GPU
 python3 -m vmf1 verify clip.vmf1
 python3 -m vmf1 play clip.vmf1
 ```
@@ -57,6 +59,7 @@ to install yourself.
   used inside the codec), every compression stage
 * `docs/ANCLE_BITSTREAM.md` — the ANCLE stream, packet and `.ancl` file format
 * `docs/ANLE.md` — the ANLE lossless codec, its `.anne` format and its measured results
+* `docs/HARDWARE.md` — CPU kernels, multi-threaded decoding and the Vulkan GPU back end, with measured speeds
 * `docs/VMF1_FORMAT.md` — the VMF1 container
 * `docs/BUILDING.md` — dependencies, build and usage commands
 * `docs/TRAINING.md` — training, evaluating and exporting ANCLE-LM

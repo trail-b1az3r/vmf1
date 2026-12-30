@@ -226,5 +226,5 @@ following the WAVE_FORMAT_EXTENSIBLE channel mask. Output: float internally, 16/
   a page whose CRC fails is muted as a whole.
 * The `ancle` CLI streams WAV in and out, but `.ancl` files are read into memory (about 58 MB for
   an hour at 128 kbit/s); the Amplitude decoder does the same.
-* Hardware kernels (CUDA for Pascal/Ampere/Ada/Blackwell, Intel CPU/iGPU back ends) are not
-  started, by design: they wait for your test of the software version and your go-ahead.
+* Hardware: SIMD token-model kernels, multi-threaded decoding and a Vulkan back end for the
+  inverse MDCT are in `docs/HARDWARE.md`. The token model itself stays on the CPU.
