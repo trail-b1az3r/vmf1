@@ -36,11 +36,14 @@ q -i "$W/cd.wav" -t 6 -c:a aac -b:a 160k "$W/song.m4a"
 echo "--- ANLE"
 "$TOOLS/anle" encode "$W/cd.wav" "$W/cli.anne" 2>/dev/null
 same "anle CLI file decodes in FFmpeg bit for bit" "$(pcm "$W/cli.anne" s16le)" "$(pcm "$W/cd.wav" s16le)"
-q -i "$W/cd.wav" -fflags +bitexact -c:a libanle "$W/ff.anne"     # bitexact: no "encoder" tag
+q -i "$W/cd.wav" -c:a libanle "$W/ff.anne"
 "$TOOLS/anle" test "$W/ff.anne" >/dev/null 2>&1 && ok "FFmpeg's .anne passes anle test (PCM hash)" || bad "anle test on FFmpeg's .anne"
 "$TOOLS/anle" decode "$W/ff.anne" "$W/ff_anne.wav" 2>/dev/null
 same "FFmpeg's .anne decodes with the anle CLI bit for bit" "$(pcm "$W/ff_anne.wav" s16le)" "$(pcm "$W/cd.wav" s16le)"
-same "FFmpeg's .anne is the same size as the CLI's" "$(stat -c%s "$W/ff.anne")" "$(stat -c%s "$W/cli.anne")"
+# Compare the audio data only: the two files carry different "encoder" tags.
+cp "$W/ff.anne" "$W/ff_notags.anne"; cp "$W/cli.anne" "$W/cli_notags.anne"
+"$TOOLS/anle" tag "$W/ff_notags.anne" --clear >/dev/null 2>&1; "$TOOLS/anle" tag "$W/cli_notags.anne" --clear >/dev/null 2>&1
+same "FFmpeg's .anne is the same size as the CLI's (tags removed)" "$(stat -c%s "$W/ff_notags.anne")" "$(stat -c%s "$W/cli_notags.anne")"
 q -i "$W/hi.wav" -c:a libanle "$W/hi.anne"
 "$TOOLS/anle" test "$W/hi.anne" >/dev/null 2>&1 && ok "24-bit/96 kHz .anne passes anle test" || bad "anle test on 24-bit/96 kHz .anne"
 same "24-bit/96 kHz .anne round trip" "$(pcm "$W/hi.anne" s32le)" "$(pcm "$W/hi.wav" s32le)"
