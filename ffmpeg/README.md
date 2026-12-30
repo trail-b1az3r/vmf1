@@ -75,7 +75,8 @@ ffmpeg -i song.flac -map 0 -c:a libanle -c:v copy song.anne
 ffprobe song.ancl                                               # shows the tags
 ```
 
-Without `-map 0 -c:v copy` FFmpeg still copies the text tags but leaves the cover out.
+Without `-c:v copy` FFmpeg re-encodes the cover as PNG. For the audio of a video file, add
+`-vn`; video frames that are not cover art are left out with a warning.
 
 ANCLE is lossy. ANLE level 0 is lossless; levels 1 to 9 round low bits that sit under the
 masking threshold and are never more than 6.35 % smaller than lossless. Neither applies any

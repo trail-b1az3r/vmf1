@@ -60,7 +60,9 @@ static int find_streams(AVFormatContext *s, enum AVCodecID audio_id, int *audio)
         if (par->codec_type == AVMEDIA_TYPE_AUDIO && par->codec_id == audio_id && *audio < 0) {
             *audio = i;
         } else if (par->codec_type == AVMEDIA_TYPE_VIDEO && vmf1tags_image_mime(par->codec_id)) {
-            /* cover art */
+            if (!(s->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC))
+                av_log(s, AV_LOG_WARNING, "Video stream %d is not cover art (an attached picture), "
+                       "so it is left out; add -vn to skip it\n", i);
         } else {
             av_log(s, AV_LOG_ERROR, "Stream %d: this format holds one %s audio stream and one cover "
                    "picture (JPEG, PNG, WebP, GIF or BMP), not %s\n", i, avcodec_get_name(audio_id),
@@ -77,7 +79,7 @@ static int find_streams(AVFormatContext *s, enum AVCodecID audio_id, int *audio)
 
 static int keep_cover(AVFormatContext *s, AVPacket *pkt, VMF1TagsPicture *cover)
 {
-    if (cover->size)
+    if (cover->size || !(s->streams[pkt->stream_index]->disposition & AV_DISPOSITION_ATTACHED_PIC))
         return 0;
     cover->data = av_memdup(pkt->data, pkt->size);
     if (!cover->data)
@@ -251,9 +253,8 @@ const FFOutputFormat ff_ancl_muxer = {
     .p.flags          = AVFMT_TS_NEGATIVE,
     .priv_data_size   = sizeof(AnclMuxContext),
     .p.audio_codec    = AV_CODEC_ID_ANCLE,
-    .p.video_codec    = AV_CODEC_ID_NONE,
+    .p.video_codec    = AV_CODEC_ID_PNG,   /* cover art only */
     .p.subtitle_codec = AV_CODEC_ID_NONE,
-    .flags_internal   = FF_OFMT_FLAG_MAX_ONE_OF_EACH,
     .init             = ancl_init,
     .deinit           = ancl_deinit,
     .write_header     = ancl_write_header,

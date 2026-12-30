@@ -36,7 +36,7 @@ q -i "$W/cd.wav" -t 6 -c:a aac -b:a 160k "$W/song.m4a"
 echo "--- ANLE"
 "$TOOLS/anle" encode "$W/cd.wav" "$W/cli.anne" 2>/dev/null
 same "anle CLI file decodes in FFmpeg bit for bit" "$(pcm "$W/cli.anne" s16le)" "$(pcm "$W/cd.wav" s16le)"
-q -i "$W/cd.wav" -c:a libanle "$W/ff.anne"
+q -i "$W/cd.wav" -fflags +bitexact -c:a libanle "$W/ff.anne"     # bitexact: no "encoder" tag
 "$TOOLS/anle" test "$W/ff.anne" >/dev/null 2>&1 && ok "FFmpeg's .anne passes anle test (PCM hash)" || bad "anle test on FFmpeg's .anne"
 "$TOOLS/anle" decode "$W/ff.anne" "$W/ff_anne.wav" 2>/dev/null
 same "FFmpeg's .anne decodes with the anle CLI bit for bit" "$(pcm "$W/ff_anne.wav" s16le)" "$(pcm "$W/cd.wav" s16le)"
