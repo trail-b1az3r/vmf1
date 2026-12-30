@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "cpukernels.h"
 #include "rangecoder.h"
 
 namespace ancle {
@@ -64,8 +65,11 @@ class TokenModel {
 public:
     bool load(const std::string& path);
     bool loadFromMemory(const uint8_t* data, size_t size);
-    // freq[kAlphabet] with sum exactly 32768, every entry >= 1.
+    // freq[kAlphabet] with sum exactly 32768, every entry >= 1. Uses the fastest CPU kernel.
     void predict(const uint8_t* feat, uint16_t* freq) const;
+    // The same with the plain reference loops, or with a chosen kernel (for tests).
+    void predictReference(const uint8_t* feat, uint16_t* freq) const;
+    void predictWith(const CpuKernels& k, const uint8_t* feat, uint16_t* freq) const;
     const std::string& name() const { return name_; }
     const std::array<uint8_t, 16>& hash() const { return hash_; }
     int hidden() const { return h1_; }
@@ -74,6 +78,7 @@ private:
     int nin_ = 0, h1_ = 0, h2_ = 0, nout_ = 0;
     std::vector<int16_t> w1_, w2_, w3_;
     std::vector<int32_t> b1_, b2_, b3_;
+    PackedLayer p1_, p2_, p3_;
     std::string name_;
     std::array<uint8_t, 16> hash_{};
 };

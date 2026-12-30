@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <memory>
@@ -5,6 +6,8 @@
 #include "ancle/ancle.h"
 #include "anclfile.h"
 #include "decoder.h"
+#include "paralleldecode.h"
+#include "synth.h"
 #include "encoder.h"
 #include "wav.h"
 #include "tags.h"
@@ -186,24 +189,54 @@ int ancle_encode_wav_file(const char* in, const char* out, const ancle_encoder_c
     return 0;
 }
 
-int ancle_decode_file_to_wav(const char* in, const char* out, int maxLayers, int bits, char* err, size_t errlen) {
+int ancle_decode_file_to_wav_ex(const char* in, const char* out, int maxLayers, int bits, int threads, int gpu,
+                                char* err, size_t errlen) {
     AnclReader r;
     std::string e;
     if (!r.open(in, &e)) { setErr(err, errlen, e); return -1; }
     try {
-        Decoder d(r.header());
-        WavData w;
-        w.sample_rate = r.header().sample_rate;
-        w.channels = r.header().channels;
-        w.channel_mask = r.header().channel_mask;
+        const StreamHeader& H = r.header();
+        std::vector<AnclPacket> all;
         AnclPacket p;
-        while (r.next(p)) d.decodeFrame(p.frame_index, p.data.data(), p.data.size(), w.samples, maxLayers, p.page_ok);
+        while (r.next(p)) all.push_back(std::move(p));
+        std::unique_ptr<SynthBackend> synth;
+        if (gpu >= -1) synth = makeVulkanSynth(gpu, nullptr);
+        ParallelOptions po;
+        po.threads = threads;
+        po.maxLayers = maxLayers;
+        po.synth = synth.get();
+        WavData w;
+        w.sample_rate = H.sample_rate;
+        w.channels = H.channels;
+        w.channel_mask = H.channel_mask;
+        if (H.total_samples) w.samples.reserve((size_t)H.total_samples * H.channels);
+        if (!decodeParallel(H, all, po, [&](const float* pcm, size_t n) { w.samples.insert(w.samples.end(), pcm, pcm + n * H.channels); },
+                            nullptr, &e)) {
+            setErr(err, errlen, e);
+            return -1;
+        }
         if (!writeWav(out, w, bits ? bits : 16, &e, avtags::wavInfo(r.tags()))) { setErr(err, errlen, e); return -1; }
     } catch (const std::exception& ex) {
         setErr(err, errlen, ex.what());
         return -1;
     }
     return 0;
+}
+
+int ancle_decode_file_to_wav(const char* in, const char* out, int maxLayers, int bits, char* err, size_t errlen) {
+    return ancle_decode_file_to_wav_ex(in, out, maxLayers, bits, 0, -2, err, errlen);
+}
+
+const char* ancle_cpu_kernel(void) { return cpuKernelName(cpuKernels().kind); }
+
+size_t ancle_list_gpus(char* buf, size_t cap) {
+    std::string s = listVulkanDevices();
+    if (buf && cap) {
+        size_t n = std::min(cap - 1, s.size());
+        memcpy(buf, s.data(), n);
+        buf[n] = 0;
+    }
+    return s.size();
 }
 
 struct ancle_extractor : TokenSink {

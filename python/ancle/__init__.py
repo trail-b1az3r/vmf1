@@ -87,6 +87,12 @@ lib.ancle_decoder_decode.argtypes = [ctypes.c_void_p, _u8p, ctypes.c_size_t, _f3
 lib.ancle_decoder_seek_reset.argtypes = [ctypes.c_void_p, ctypes.c_int64, ctypes.c_int64]
 lib.ancle_encode_wav_file.argtypes = [ctypes.c_char_p, ctypes.c_char_p, _P(EncoderConfig), ctypes.c_char_p, ctypes.c_size_t]
 lib.ancle_decode_file_to_wav.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_size_t]
+if hasattr(lib, "ancle_decode_file_to_wav_ex"):
+    lib.ancle_decode_file_to_wav_ex.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                                ctypes.c_int, ctypes.c_char_p, ctypes.c_size_t]
+    lib.ancle_cpu_kernel.restype = ctypes.c_char_p
+    lib.ancle_list_gpus.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+    lib.ancle_list_gpus.restype = ctypes.c_size_t
 lib.ancle_extractor_create.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_float]
 lib.ancle_extractor_create.restype = ctypes.c_void_p
 lib.ancle_extractor_push.argtypes = [ctypes.c_void_p, _f32p, ctypes.c_size_t]
@@ -248,10 +254,31 @@ def encode_wav(src, dst, **kw):
         raise RuntimeError(err.value.decode())
 
 
-def decode_to_wav(src, dst, max_layers=0, bits=16):
+def decode_to_wav(src, dst, max_layers=0, bits=16, threads=0, gpu=None):
+    """Decode an .ancl file to WAV. threads: CPU threads (0 = all). gpu: Vulkan device index, or
+    -1 for the first GPU, for the inverse MDCT; None decodes on the CPU only."""
     err = ctypes.create_string_buffer(512)
-    if lib.ancle_decode_file_to_wav(str(src).encode(), str(dst).encode(), max_layers, bits, err, 512) != 0:
+    if hasattr(lib, "ancle_decode_file_to_wav_ex"):
+        r = lib.ancle_decode_file_to_wav_ex(str(src).encode(), str(dst).encode(), max_layers, bits, int(threads),
+                                            -2 if gpu is None else int(gpu), err, 512)
+    else:
+        r = lib.ancle_decode_file_to_wav(str(src).encode(), str(dst).encode(), max_layers, bits, err, 512)
+    if r != 0:
         raise RuntimeError(err.value.decode())
+
+
+def cpu_kernel():
+    """The CPU kernel the token model runs on: generic, avx2, avxvnni or avx512."""
+    return lib.ancle_cpu_kernel().decode() if hasattr(lib, "ancle_cpu_kernel") else "generic"
+
+
+def list_gpus():
+    """Text list of the Vulkan GPUs libancle can use."""
+    if not hasattr(lib, "ancle_list_gpus"):
+        return "  none: this libancle has no GPU support\n"
+    buf = ctypes.create_string_buffer(4096)
+    lib.ancle_list_gpus(buf, 4096)
+    return buf.value.decode()
 
 
 def model_predict(model_path, feats):

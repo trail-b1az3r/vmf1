@@ -2,11 +2,15 @@
 // trip, seeking, corruption handling and layer scalability.
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <random>
 
 #include "decoder.h"
 #include "encoder.h"
 #include "mdct.h"
+#include "paralleldecode.h"
+#include "synth.h"
 
 using namespace ancle;
 
@@ -178,7 +182,119 @@ static void testCorruption() {
     CHECK(concealed > 0, "corruption should be detected");
 }
 
+// Every CPU kernel must give exactly the reference probabilities.
+static void testCpuKernels() {
+    auto m = defaultTokenModel();
+    if (!m) { printf("skip cpu kernels: no built-in model\n"); return; }
+    std::mt19937 rng(7);
+    std::vector<uint8_t> feat(20000 * kNumFeatures);
+    for (size_t i = 0; i < feat.size(); i++) {
+        int r = (int)(rng() % 10);
+        feat[i] = (uint8_t)(r < 2 ? 0 : (r < 4 ? 63 : (r < 5 ? 255 : rng() % 64)));
+    }
+    for (CpuKernel k : {CpuKernel::Generic, CpuKernel::Avx2, CpuKernel::AvxVnni, CpuKernel::Avx512}) {
+        if (!cpuSupports(k)) { printf("cpu kernel %s: not supported here, skipped\n", cpuKernelName(k)); continue; }
+        CpuKernels kk = cpuKernelsFor(k);
+        int bad = 0;
+        for (size_t i = 0; i < feat.size() / kNumFeatures; i++) {
+            uint16_t a[kAlphabet], b[kAlphabet];
+            m->predictReference(&feat[i * kNumFeatures], a);
+            m->predictWith(kk, &feat[i * kNumFeatures], b);
+            if (memcmp(a, b, sizeof a)) bad++;
+        }
+        CHECK(bad == 0, "cpu kernel %s differs from the reference in %d of 20000 cases", cpuKernelName(k), bad);
+        printf("cpu kernel %s: identical to the reference\n", cpuKernelName(k));
+    }
+}
+
+// Parallel decoding (CPU threads, deferred CPU synthesis, and a Vulkan GPU if one is found)
+// against the one-thread decoder.
+static void testParallel() {
+    std::string why;
+    const char* dev = std::getenv("ANCLE_TEST_VULKAN_DEVICE");  // e.g. 0 for a software device
+    auto gpu = makeVulkanSynth(dev ? atoi(dev) : -1, &why);
+    if (!gpu) printf("  parallel: no Vulkan GPU (%s), GPU check skipped\n", why.c_str());
+    auto cpu = makeCpuSynth();
+    for (int kind : {0, 2}) {
+        for (int ch : {1, 2, 6}) {
+            for (int mode : {EM_ACM, EM_MIX}) {
+                EncoderConfig c;
+                c.sample_rate = 44100;
+                c.channels = ch;
+                c.quality = 5;
+                c.layers = ch == 2 ? 2 : 1;
+                c.keyframe_interval = 7;
+                c.entropy_mode = mode;
+                auto x = testSignal(44100, ch, 3, kind);
+                StreamHeader h;
+                EncoderStats st;
+                auto raw = encodeAll(c, x, h, &st);
+                auto ref = decodeAll(h, raw);
+                std::vector<AnclPacket> pk(raw.size());
+                for (size_t i = 0; i < raw.size(); i++) {
+                    pk[i].data = raw[i];
+                    pk[i].frame_index = (int64_t)i;
+                    PacketInfo info;
+                    parsePacket(raw[i].data(), raw[i].size(), info);
+                    pk[i].keyframe = info.keyframe;
+                }
+                auto run = [&](int threads, SynthBackend* sy, ParallelStats* ps) {
+                    std::vector<float> out;
+                    ParallelOptions o;
+                    o.threads = threads;
+                    o.synth = sy;
+                    std::string err;
+                    decodeParallel(h, pk, o, [&](const float* p, size_t n) { out.insert(out.end(), p, p + n * ch); }, ps, &err);
+                    return out;
+                };
+                for (int t : {1, 2, 3, 5}) {
+                    ParallelStats ps;
+                    auto y = run(t, nullptr, &ps);
+                    CHECK(y == ref, "parallel decode (%d threads, kind %d, %d ch, mode %d) differs from one thread", t, kind, ch, mode);
+                    CHECK(t == 1 || ps.parallel, "parallel decode fell back: %s", ps.reason.c_str());
+                }
+                ParallelStats ps;
+                auto y = run(3, cpu.get(), &ps);
+                CHECK(y == ref, "deferred CPU synthesis (kind %d, %d ch) differs from one thread", kind, ch);
+                if (gpu) {
+                    auto g = run(3, gpu.get(), &ps);
+                    double mx = 0;
+                    for (size_t i = 0; i < std::min(g.size(), ref.size()); i++) mx = std::max(mx, (double)std::fabs(g[i] - ref[i]));
+                    CHECK(g.size() == ref.size() && mx < 1e-5, "GPU synthesis (kind %d, %d ch): max difference %.3g", kind, ch, mx);
+                    if (mode == EM_ACM && ch == 2)
+                        printf("  GPU synthesis on %s, kind %d (%lld short frames): max difference %.2g\n", gpu->name().c_str(),
+                               kind, (long long)st.short_frames, mx);
+                }
+            }
+        }
+    }
+    // A damaged packet makes the parallel decoder fall back, with the same output.
+    EncoderConfig c;
+    c.channels = 2;
+    c.keyframe_interval = 5;
+    c.entropy_mode = EM_ACM;
+    auto x = testSignal(48000, 2, 2, 0);
+    StreamHeader h;
+    auto raw = encodeAll(c, x, h);
+    std::vector<AnclPacket> pk(raw.size());
+    for (size_t i = 0; i < raw.size(); i++) { pk[i].data = raw[i]; pk[i].frame_index = (int64_t)i; }
+    pk[30].page_ok = false;
+    Decoder d(h);
+    std::vector<float> ref;
+    for (auto& p : pk) d.decodeFrame(p.frame_index, p.data.data(), p.data.size(), ref, 0, p.page_ok);
+    std::vector<float> y;
+    ParallelOptions o;
+    o.threads = 4;
+    ParallelStats ps;
+    std::string err;
+    decodeParallel(h, pk, o, [&](const float* p, size_t n) { y.insert(y.end(), p, p + n * 2); }, &ps, &err);
+    CHECK(y == ref && !ps.parallel, "damaged stream: parallel decode should fall back to the same output");
+    printf("  parallel decode: identical to one thread (1 to 5 threads, mono to 5.1, layers, damaged stream)\n");
+}
+
 int main() {
+    testCpuKernels();
+    testParallel();
     testRangeCoder();
     testRoundTrip();
     testLayers();

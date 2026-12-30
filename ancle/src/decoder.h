@@ -31,6 +31,17 @@ public:
     // output are dropped (to land exactly on the seek target).
     void resetForSeek(int64_t keyframeIndex, int64_t discardSamples);
     int64_t framesDecoded() const { return frame_; }
+
+    // Segment mode, used by the parallel and GPU decoders (paralleldecode.h): decode from the
+    // keyframe `keyframeIndex` with an empty overlap buffer and append every frame whole
+    // (kFrame samples per channel, no pre-skip or end trimming). The first frame's output is the
+    // new block only; adding the previous segment's overlapTail() gives exactly the samples a
+    // linear decode produces. With deferSynth, nothing is synthesised: each frame appends one
+    // spectrum (kFrame floats) and one window type per channel to deferredSpec/deferredWin.
+    void beginSegment(int64_t keyframeIndex, bool deferSynth);
+    const std::vector<std::vector<float>>& overlapTail() const { return ola_; }
+    std::vector<float> deferredSpec;
+    std::vector<uint8_t> deferredWin;
     int layersUsed() const { return lastLayers_; }
     const std::string& modelInfo() const { return modelInfo_; }
 
@@ -55,6 +66,7 @@ private:
     int lastLayers_ = 1;
     std::string modelInfo_;
     float fade_ = 1.f;
+    bool segment_ = false, defer_ = false, segFirst_ = false;
 };
 
 // Find an installed token model by hash. Searches modelPath (file or directory),

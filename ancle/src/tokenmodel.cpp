@@ -51,13 +51,40 @@ bool TokenModel::loadFromMemory(const uint8_t* p, size_t n) {
     rd16(w1_, (size_t)h1_ * nin_); rd32(b1_, h1_);
     rd16(w2_, (size_t)h2_ * h1_); rd32(b2_, h2_);
     rd16(w3_, (size_t)nout_ * h2_); rd32(b3_, nout_);
+    p1_.pack(w1_.data(), b1_.data(), nin_, h1_, 512);
+    p2_.pack(w2_.data(), b2_.data(), h1_, h2_, 512);
+    p3_.pack(w3_.data(), b3_.data(), h2_, nout_, 0);
     uint8_t h[32];
     sha256(p, n, h);
     memcpy(hash_.data(), h, 16);
     return true;
 }
 
-void TokenModel::predict(const uint8_t* x, uint16_t* freq) const {
+namespace {
+// Integer softmax: lookup-table exponent, then frequencies that sum to exactly 32768.
+void softmaxToFreq(const int32_t* acc3, int nout_, uint16_t* freq) {
+    int32_t mx = INT32_MIN;
+    for (int o = 0; o < nout_; o++) if (acc3[o] > mx) mx = acc3[o];
+    uint32_t e[kAlphabet];
+    uint64_t sum = 0;
+    for (int o = 0; o < nout_; o++) {
+        int64_t d = ((int64_t)mx - acc3[o]) >> 9;
+        e[o] = d < 512 ? kExpT[d] : 0;
+        sum += e[o];
+    }
+    const uint32_t avail = 32768 - kAlphabet;
+    uint32_t tot = 0;
+    int best = 0;
+    for (int o = 0; o < nout_; o++) {
+        freq[o] = (uint16_t)(1 + (uint32_t)(((uint64_t)e[o] * avail) / sum));
+        tot += freq[o];
+        if (e[o] > e[best]) best = o;
+    }
+    freq[best] = (uint16_t)(freq[best] + (32768 - tot));
+}
+}  // namespace
+
+void TokenModel::predictReference(const uint8_t* x, uint16_t* freq) const {
     // Activations fit in int16 (0..255), so these dot products vectorise to multiply-add
     // instructions; the arithmetic is identical to the reference definition.
     alignas(32) int16_t xin[16], h1[1024], h2[1024];
@@ -88,23 +115,22 @@ void TokenModel::predict(const uint8_t* x, uint16_t* freq) const {
         acc3[o] = a;
         if (a > mx) mx = a;
     }
-    uint32_t e[kAlphabet];
-    uint64_t sum = 0;
-    for (int o = 0; o < nout_; o++) {
-        int64_t d = ((int64_t)mx - acc3[o]) >> 9;
-        e[o] = d < 512 ? kExpT[d] : 0;
-        sum += e[o];
-    }
-    const uint32_t avail = 32768 - kAlphabet;
-    uint32_t tot = 0;
-    int best = 0;
-    for (int o = 0; o < nout_; o++) {
-        freq[o] = (uint16_t)(1 + (uint32_t)(((uint64_t)e[o] * avail) / sum));
-        tot += freq[o];
-        if (e[o] > e[best]) best = o;
-    }
-    freq[best] = (uint16_t)(freq[best] + (32768 - tot));
+    softmaxToFreq(acc3, nout_, freq);
 }
+
+void TokenModel::predictWith(const CpuKernels& k, const uint8_t* x, uint16_t* freq) const {
+    // The plain loops are the fastest portable version (the compiler vectorises them).
+    if (k.kind == CpuKernel::Generic || !k.hidden) { predictReference(x, freq); return; }
+    alignas(64) int16_t xin[1056], h1[1056], h2[1056];
+    alignas(64) int32_t acc3[1056];
+    for (int i = 0; i < p1_.pairs * 2; i++) xin[i] = i < nin_ ? x[i] : 0;
+    k.hidden(p1_, xin, h1, nullptr);
+    k.hidden(p2_, h1, h2, nullptr);
+    k.output(p3_, h2, nullptr, acc3);
+    softmaxToFreq(acc3, nout_, freq);
+}
+
+void TokenModel::predict(const uint8_t* x, uint16_t* freq) const { predictWith(cpuKernels(), x, freq); }
 
 std::shared_ptr<const TokenModel> defaultTokenModel() {
     static std::shared_ptr<const TokenModel> m = [] {

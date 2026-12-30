@@ -104,6 +104,16 @@ ANCLE_API int ancle_encode_wav_file(const char* in_wav, const char* out_ancl, co
                                     char* err, size_t errlen);
 ANCLE_API int ancle_decode_file_to_wav(const char* in_ancl, const char* out_wav, int max_layers, int wav_bits,
                                        char* err, size_t errlen);
+/* The same with a choice of hardware: threads = number of CPU threads (0: all; 1: the one-thread
+ * decoder), gpu = Vulkan device index for the inverse MDCT (-1: the first GPU, -2: no GPU). The
+ * CPU paths give exactly the samples of ancle_decode_file_to_wav; the GPU differs by at most
+ * about 1e-5 (float rounding). If the GPU cannot be used, the CPU is used instead. */
+ANCLE_API int ancle_decode_file_to_wav_ex(const char* in_ancl, const char* out_wav, int max_layers, int wav_bits,
+                                          int threads, int gpu, char* err, size_t errlen);
+/* Name of the CPU kernel used for the token model ("generic", "avx2", "avxvnni" or "avx512"). */
+ANCLE_API const char* ancle_cpu_kernel(void);
+/* Text list of the Vulkan GPUs found (one per line), or why there are none. Returns the length. */
+ANCLE_API size_t ancle_list_gpus(char* buf, size_t cap);
 
 /* ---- training-data extraction (coefficient tokens with their causal context features) */
 ANCLE_API ancle_extractor* ancle_extractor_create(uint32_t sample_rate, int channels, float quality);

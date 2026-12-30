@@ -1,0 +1,93 @@
+// ANCLE synthesis on the GPU: windowed inverse MDCT of one block per workgroup.
+// Must match Mdct::inverse() and Decoder::synth() (see ../mdct.cpp, ../decoder.cpp): the
+// orthonormal DCT-IV is computed directly, z[m] = sqrt(2/M) sum_k X[k] cos(pi (2m+1)(2k+1) / 4M),
+// then unfolded into N = 2M samples and windowed. Regenerate synth_spv.inc after editing:
+//   glslangValidator -V --target-env vulkan1.0 --vn kSynthSpv -o synth_spv.inc synth.comp
+#version 450
+layout(local_size_x = 256) in;
+
+layout(std430, binding = 0) readonly buffer Spec { float spec[]; };
+layout(std430, binding = 1) readonly buffer Win { uint win[]; };
+layout(std430, binding = 2) writeonly buffer Out { float outp[]; };
+// tab: [0, 8192) cos(pi i / 4096); [8192, 9216) cos(pi i / 512); [9216, 17408) the 2048-sample
+// windows of block types 0..3 (LONG, START, SHORT unused, STOP); [17408, 17664) the short window.
+// tab: [0, 2049) cos(pi j / 4096), [2056, 2313) cos(pi j / 512) (quarter waves); [2320, 10512)
+// the 2048-sample windows of block types 0..3 (LONG, START, SHORT unused, STOP); [10512, 10768)
+// the short window. Shared memory use is 12 KB, within Vulkan's guaranteed 16 KB.
+layout(std430, binding = 3) readonly buffer Tab { float tab[]; };
+layout(push_constant) uniform PC { uint base; } pc;
+
+shared float X[1024];   // coefficients, then the DCT-IV output
+shared float C[2049];   // quarter-wave cosine table
+
+// cos(pi i / (2q)) for i in [0, 4q), from the quarter-wave table C[j] = cos(pi j / (2q)), j = 0..q.
+float cosq(uint i, uint q) {  // q = quarter length (2048 long, 256 short); i < 4q
+    uint k = i / q, r = i - k * q;
+    if (k == 0u) return C[r];
+    if (k == 1u) return -C[q - r];
+    if (k == 2u) return -C[r];
+    return C[q - r];
+}
+
+void main() {
+    uint item = gl_WorkGroupID.x + pc.base;
+    uint t = gl_LocalInvocationID.x;
+    uint w = win[item];
+    for (uint i = t; i < 1024u; i += 256u) X[i] = spec[item * 1024u + i];
+    float z[4];
+    if (w != 2u) {
+        for (uint i = t; i < 2049u; i += 256u) C[i] = tab[i];
+        barrier();
+        const float sc = sqrt(2.0 / 1024.0);
+        for (uint r = 0u; r < 4u; r++) {
+            uint m = t + 256u * r, step = 2u * (2u * m + 1u), idx = 2u * m + 1u;
+            float s = 0.0;
+            for (uint k = 0u; k < 1024u; k++) {
+                s += X[k] * cosq(idx, 2048u);
+                idx = (idx + step) & 8191u;
+            }
+            z[r] = s * sc;
+        }
+        barrier();
+        for (uint r = 0u; r < 4u; r++) X[t + 256u * r] = z[r];
+        barrier();
+        for (uint r = 0u; r < 8u; r++) {
+            uint n = t + 256u * r;
+            float v = n < 512u ? X[n + 512u] : (n < 1536u ? -X[1535u - n] : -X[n - 1536u]);
+            outp[item * 2048u + n] = v * tab[2320u + w * 2048u + n];
+        }
+    } else {
+        for (uint i = t; i < 257u; i += 256u) C[i] = tab[2056u + i];
+        barrier();
+        const float sc = sqrt(2.0 / 128.0);
+        uint j = t >> 5u, m0 = t & 31u;
+        for (uint r = 0u; r < 4u; r++) {
+            uint m = m0 + 32u * r, step = 2u * (2u * m + 1u), idx = 2u * m + 1u;
+            float s = 0.0;
+            for (uint k = 0u; k < 128u; k++) {
+                s += X[j * 128u + k] * cosq(idx, 256u);
+                idx = (idx + step) & 1023u;
+            }
+            z[r] = s * sc;
+        }
+        barrier();
+        for (uint r = 0u; r < 4u; r++) X[j * 128u + m0 + 32u * r] = z[r];
+        barrier();
+        for (uint r = 0u; r < 8u; r++) {
+            uint p = t + 256u * r;
+            float acc = 0.0;
+            if (p >= 448u) {
+                int q = int(p) - 448, hi = q / 128;
+                for (int jj = hi - 1; jj <= hi; jj++) {
+                    if (jj < 0 || jj > 7) continue;
+                    int n = q - 128 * jj;
+                    if (n < 0 || n >= 256) continue;
+                    int b = jj * 128;
+                    float v = n < 64 ? X[b + n + 64] : (n < 192 ? -X[b + 191 - n] : -X[b + n - 192]);
+                    acc += v * tab[10512 + n];
+                }
+            }
+            outp[item * 2048u + p] = acc;
+        }
+    }
+}

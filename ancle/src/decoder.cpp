@@ -96,7 +96,25 @@ void Decoder::resetForSeek(int64_t keyframeIndex, int64_t discardSamples) {
     needKey_ = true;
 }
 
+void Decoder::beginSegment(int64_t keyframeIndex, bool deferSynth) {
+    for (auto& s : est_) s.reset();
+    for (auto& o : ola_) std::fill(o.begin(), o.end(), 0.f);
+    frame_ = keyframeIndex;
+    discard_ = 0;
+    needKey_ = true;
+    segment_ = true;
+    defer_ = deferSynth;
+    segFirst_ = true;
+    deferredSpec.clear();
+    deferredWin.clear();
+}
+
 void Decoder::synth(int ch, int win, const float* spec, float* outFrame) {
+    if (defer_) {
+        deferredSpec.insert(deferredSpec.end(), spec, spec + kFrame);
+        deferredWin.push_back((uint8_t)win);
+        return;
+    }
     const Windows& W = windows();
     float y[kLongN];
     if (win != WIN_SHORT) {
@@ -114,6 +132,10 @@ void Decoder::synth(int ch, int win, const float* spec, float* outFrame) {
         }
     }
     float* o = ola_[ch].data();
+    if (segFirst_) {
+        for (int n = 0; n < kFrame; n++) { outFrame[n] = y[n]; o[n] = y[kFrame + n]; }
+        return;
+    }
     for (int n = 0; n < kFrame; n++) {
         outFrame[n] = o[n] + y[n];
         o[n] = y[kFrame + n];
@@ -190,6 +212,14 @@ void Decoder::reconstruct(ElementFrame& ef, int e, int layers) {
 
 void Decoder::emit(std::vector<float>& out, bool last, int endTrim) {
     int C = hdr_.channels;
+    if (segment_) {
+        segFirst_ = false;
+        if (!defer_)
+            for (int i = 0; i < kFrame; i++)
+                for (int c = 0; c < C; c++) out.push_back(frameOut_[c][i]);
+        frame_++;
+        return;
+    }
     int n = kFrame;
     if (last) n -= std::min(endTrim, kFrame);
     if (hdr_.total_samples > 0) {

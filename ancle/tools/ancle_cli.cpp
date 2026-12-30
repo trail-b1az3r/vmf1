@@ -1,5 +1,6 @@
 // ancle — command-line encoder/decoder for the ANCLE audio codec.
 #include <chrono>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -8,6 +9,8 @@
 
 #include "anclfile.h"
 #include "decoder.h"
+#include "paralleldecode.h"
+#include "synth.h"
 #include "encoder.h"
 #include "wav.h"
 #include "ffpipe.h"
@@ -37,8 +40,12 @@ static void usage() {
             "                           tags and cover art (the source's are copied unless --no-tags)\n"
             "  ancle decode IN.ancl OUT.wav [--layers N] [--model FILE] [--bits 16|24|32]\n"
             "                                [--start SEC] [--duration SEC] [--cover-out FILE] [--no-tags]\n"
+            "                                [--threads N] [--gpu [DEVICE]]\n"
+            "      --threads N          decode on N CPU threads (default: all; 1 = the one-thread decoder)\n"
+            "      --gpu [DEVICE]       inverse MDCT on a Vulkan GPU (see 'ancle backends')\n"
             "                           (text tags go into the WAV's LIST/INFO chunk)\n"
             "  ancle info IN.ancl\n"
+            "  ancle backends           CPU kernel in use and the Vulkan GPUs found\n"
             "  ancle tags IN.ancl [--cover-out FILE]\n"
             "  ancle tag IN.ancl [--from SOURCE] [--clear] [--tag K=V] [--remove-tag K] [--cover F] [--no-cover]\n"
             "                           change tags in place (the audio is not touched)\n"
@@ -150,10 +157,15 @@ static int cmdDecode(int argc, char** argv) {
     if (argc < 2) { usage(); return 2; }
     std::string in = argv[0], out = argv[1], model, coverOut;
     bool noTags = false;
-    int layers = 0, bits = 16;
+    int layers = 0, bits = 16, threads = 0, gpu = -2;
     double start = 0, duration = -1;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
+        if (a == "--gpu") {
+            gpu = -1;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') gpu = atoi(argv[++i]);
+            continue;
+        }
         auto val = [&]() -> const char* {
             if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); exit(2); }
             return argv[++i];
@@ -165,6 +177,7 @@ static int cmdDecode(int argc, char** argv) {
         else if (a == "--duration") duration = atof(val());
         else if (a == "--cover-out") coverOut = val();
         else if (a == "--no-tags") noTags = true;
+        else if (a == "--threads") threads = atoi(val());
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
     AnclReader r;
@@ -201,6 +214,42 @@ static int cmdDecode(int argc, char** argv) {
         int concealed = 0;
         std::vector<float> buf;
         int64_t done = 0;
+        if (startSample <= 0 && maxFrames < 0 && (threads != 1 || gpu != -2)) {
+            // Whole file: decode keyframe stretches in parallel (same samples as one thread).
+            std::vector<AnclPacket> all;
+            while (r.next(p)) all.push_back(std::move(p));
+            std::unique_ptr<SynthBackend> synth;
+            if (gpu != -2) {
+                std::string why;
+                synth = makeVulkanSynth(gpu, &why);
+                if (!synth) fprintf(stderr, "warning: no GPU (%s); decoding on the CPU\n", why.c_str());
+            }
+            ParallelOptions po;
+            po.threads = threads;
+            po.maxLayers = layers;
+            po.synth = synth.get();
+            po.modelPath = model;
+            ParallelStats ps;
+            bool wok = true;
+            if (!decodeParallel(H, all, po, [&](const float* pcm, size_t n) {
+                    if (wok && !ww.write(pcm, n)) wok = false;
+                    done += (int64_t)n;
+                }, &ps, &err)) {
+                fprintf(stderr, "error: %s\n", err.c_str());
+                return 1;
+            }
+            if (!wok) { fprintf(stderr, "error: write failed\n"); return 1; }
+            if (!ww.close(&err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+            double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            double dur = (double)done / H.sample_rate;
+            std::string how = ps.parallel ? std::to_string(ps.threads) + " threads, " + std::to_string(ps.segments) +
+                                                " keyframe stretches, synthesis on " + ps.synth
+                                          : "one thread (" + ps.reason + ")";
+            fprintf(stderr, "%s: %.2f s decoded in %.2f s (%.1fx realtime), %s, cpu kernel %s, model %s\n",
+                    out.c_str(), dur, secs, dur / secs, how.c_str(), cpuKernelName(cpuKernels().kind),
+                    d.modelInfo().c_str());
+            return 0;
+        }
         while (r.next(p)) {
             buf.clear();
             if (d.decodeFrame(p.frame_index, p.data.data(), p.data.size(), buf, layers, p.page_ok) !=
@@ -339,6 +388,14 @@ int main(int argc, char** argv) {
     std::string cmd = argv[1];
     if (cmd == "encode") return cmdEncode(argc - 2, argv + 2);
     if (cmd == "decode") return cmdDecode(argc - 2, argv + 2);
+    if (cmd == "backends") {
+        printf("CPU kernel: %s (supported:", cpuKernelName(cpuKernels().kind));
+        for (CpuKernel k : {CpuKernel::Generic, CpuKernel::Avx2, CpuKernel::AvxVnni, CpuKernel::Avx512})
+            if (cpuSupports(k)) printf(" %s", cpuKernelName(k));
+        printf("; set ANCLE_CPU to force one)\nThreads: %u\nVulkan GPUs:\n%s", std::thread::hardware_concurrency(),
+               listVulkanDevices().c_str());
+        return 0;
+    }
     if (cmd == "info") return cmdInfo(argc - 2, argv + 2);
     if (cmd == "strip") return cmdStrip(argc - 2, argv + 2);
     if (cmd == "tags") return cmdTags(argc - 2, argv + 2);

@@ -39,6 +39,11 @@ def cmd_backends(a):
             print(f"  {'yes' if ok else 'no ':3s}  {name:12s} {why}")
         if fam == "av2-hw" and not any(x[2] for x in video.available(fam)):
             print("       " + video.AV2_HW_NOTE)
+    print("ancle audio decoding")
+    print(f"  CPU kernel   {ancle.cpu_kernel()} (all threads)")
+    print("  Vulkan GPUs  (inverse MDCT with --gpu)")
+    for line in ancle.list_gpus().splitlines():
+        print("  " + line)
 
 
 def cmd_encode(a):
