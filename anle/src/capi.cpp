@@ -9,6 +9,7 @@
 
 #include "anle.h"
 #include "util.h"
+#include "../../ancle/src/tags.h"
 
 namespace {
 
@@ -156,3 +157,33 @@ const uint8_t* anle_encode_block(anle_encoder* e, int32_t* pcm, int frames, size
 double anle_encoder_saved_fraction(const anle_encoder* e) { return e ? e->enc->savedFraction() : 0.0; }
 
 }  // extern "C"
+
+extern "C" int anle_read_tags(const char* path, anle_tag_callback fn, void* user) {
+    if (!path) return -1;
+    FILE* f = fopen(path, "rb");
+    if (!f) return -1;
+    fclose(f);
+    avtags::Tags t;
+    if (!avtags::readFileTags(path, "ANIX", "ANED", "ANMD", t)) return 0;
+    int n = 0;
+    for (auto& x : t.text) {
+        anle_tag g{};
+        g.kind = 1;
+        g.key = x.key.c_str();
+        g.value = x.value.c_str();
+        if (fn) fn(user, &g);
+        n++;
+    }
+    for (auto& pic : t.pictures) {
+        anle_tag g{};
+        g.kind = 2;
+        g.picture_type = pic.type;
+        g.mime = pic.mime.c_str();
+        g.description = pic.description.c_str();
+        g.data = pic.data.data();
+        g.size = pic.data.size();
+        if (fn) fn(user, &g);
+        n++;
+    }
+    return n;
+}

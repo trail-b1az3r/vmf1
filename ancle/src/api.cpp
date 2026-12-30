@@ -7,6 +7,9 @@
 #include "decoder.h"
 #include "encoder.h"
 #include "wav.h"
+#include "tags.h"
+#include "ffpipe.h"
+#include "anclfile.h"
 
 using namespace ancle;
 
@@ -54,6 +57,7 @@ static EncoderConfig toCfg(const ancle_encoder_config* c) {
     e.lowpass_hz = c->lowpass_hz;
     e.allow_short = c->allow_short_blocks != 0;
     e.allow_ms = c->allow_mid_side != 0;
+    e.denoise = c->denoise;
     return e;
 }
 
@@ -194,7 +198,7 @@ int ancle_decode_file_to_wav(const char* in, const char* out, int maxLayers, int
         w.channel_mask = r.header().channel_mask;
         AnclPacket p;
         while (r.next(p)) d.decodeFrame(p.frame_index, p.data.data(), p.data.size(), w.samples, maxLayers, p.page_ok);
-        if (!writeWav(out, w, bits ? bits : 16, &e)) { setErr(err, errlen, e); return -1; }
+        if (!writeWav(out, w, bits ? bits : 16, &e, avtags::wavInfo(r.tags()))) { setErr(err, errlen, e); return -1; }
     } catch (const std::exception& ex) {
         setErr(err, errlen, ex.what());
         return -1;
@@ -252,4 +256,43 @@ int ancle_model_predict(const char* path, const uint8_t* feat, size_t count, uin
     if (!m.load(path)) return -1;
     for (size_t i = 0; i < count; i++) m.predict(feat + i * kNumFeatures, freq + i * kAlphabet);
     return 0;
+}
+
+extern "C" int ancle_read_tags(const char* path, ancle_tag_callback fn, void* user) {
+    if (!path) return -1;
+    FILE* f = fopen(path, "rb");
+    if (!f) return -1;
+    fclose(f);
+    avtags::Tags t;
+    if (!avtags::readFileTags(path, "AnIx", "AnEd", "AnMd", t)) return 0;
+    int n = 0;
+    for (auto& x : t.text) {
+        ancle_tag g{};
+        g.kind = 1;
+        g.key = x.key.c_str();
+        g.value = x.value.c_str();
+        if (fn) fn(user, &g);
+        n++;
+    }
+    for (auto& pic : t.pictures) {
+        ancle_tag g{};
+        g.kind = 2;
+        g.picture_type = pic.type;
+        g.mime = pic.mime.c_str();
+        g.description = pic.description.c_str();
+        g.data = pic.data.data();
+        g.size = pic.data.size();
+        if (fn) fn(user, &g);
+        n++;
+    }
+    return n;
+}
+
+extern "C" int ancle_copy_tags(const char* ancl, const char* source, char* err, size_t errlen) {
+    if (!ancl || !source) return -1;
+    avtags::Tags t;
+    if (!ancle::FfmpegPipe::probeTags(source, t)) { setErr(err, errlen, "cannot read tags (is ffprobe installed?)"); return -1; }
+    std::string e;
+    if (!ancle::rewriteAnclTags(ancl, t, &e)) { setErr(err, errlen, e); return -1; }
+    return (int)(t.text.size() + t.pictures.size());
 }

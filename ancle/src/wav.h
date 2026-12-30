@@ -46,9 +46,12 @@ public:
               uint64_t expectedFrames, std::string* err);  // format 16, 24 (PCM) or 32 (float)
     bool write(const float* in, size_t frames);
     bool close(std::string* err);
+    // A RIFF chunk (e.g. LIST/INFO tags) written before the data; call before open().
+    void setExtraChunk(std::vector<uint8_t> c) { extra_ = std::move(c); }
 
 private:
     std::vector<uint8_t> header(uint64_t frames) const;
+    std::vector<uint8_t> extra_;
     FILE* f_ = nullptr;
     bool own_ = false;
     uint32_t rate_ = 0, mask_ = 0;
@@ -61,6 +64,7 @@ private:
 // path "-" reads stdin.
 bool readWav(const std::string& path, WavData& w, std::string* err);
 // format: 16 or 24 (PCM) or 32 (float).
-bool writeWav(const std::string& path, const WavData& w, int format, std::string* err);
+bool writeWav(const std::string& path, const WavData& w, int format, std::string* err,
+              const std::vector<uint8_t>& extraChunk = {});
 
 }  // namespace ancle

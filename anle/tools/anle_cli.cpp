@@ -11,6 +11,7 @@
 #include "../src/file.h"
 #include "../src/util.h"
 #include "../../ancle/src/ffpipe.h"
+#include "../../ancle/src/tagcli.h"
 
 using namespace anle;
 
@@ -26,9 +27,15 @@ static void usage() {
             "      --effort N     0..9 predictor search effort (default 5)\n"
             "      --bits N       non-WAV input only: decode to 16, 24 or 32-bit (default: the source's\n"
             "                     depth; 16 for lossy sources such as AAC)\n"
-            "  anle decode IN.anne OUT.wav [--start SEC] [--duration SEC]\n"
+            "      --tag KEY=VALUE, --remove-tag KEY, --cover FILE, --no-cover, --no-tags\n"
+            "                     tags and cover art (the source's are copied unless --no-tags)\n"
+            "  anle decode IN.anne OUT.wav [--start SEC] [--duration SEC] [--cover-out FILE] [--no-tags]\n"
+            "                     (text tags go into the WAV's LIST/INFO chunk)\n"
             "  anle test IN.anne            decode everything and check the stored PCM hash\n"
-            "  anle info IN.anne\n\n"
+            "  anle info IN.anne\n"
+            "  anle tags IN.anne [--cover-out FILE]\n"
+            "  anle tag IN.anne [--from SOURCE] [--clear] [--tag K=V] [--remove-tag K] [--cover F] [--no-cover]\n"
+            "                     change tags in place (the audio is not touched)\n\n"
             "IN.wav / OUT.wav may be '-' for stdin/stdout. Integer PCM WAV, 8/16/24/32-bit, 1..8 channels.\n"
             "IN may also be any file FFmpeg reads (an H.264/x264 or H.265/x265 video, .m4a, .flac, ...):\n"
             "its first audio stream is decoded with FFmpeg (needs ffmpeg and ffprobe on PATH).\n",
@@ -44,6 +51,7 @@ static int cmdEncode(int argc, char** argv) {
     std::string in = argv[0], out = argv[1];
     EncoderConfig cfg;
     int forceBits = 0;  // non-WAV input: bit depth to decode to (0 = chosen from the source)
+    tagcli::Options topt;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
         auto val = [&]() -> const char* {
@@ -54,6 +62,7 @@ static int cmdEncode(int argc, char** argv) {
         else if (a == "--block") cfg.block_size = (uint32_t)atoi(val());
         else if (a == "--effort") cfg.effort = atoi(val());
         else if (a == "--bits") forceBits = atoi(val());
+        else if (tagcli::parse(a, i, argc, argv, topt)) continue;
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
     if (cfg.level < 0 || cfg.level > 9) { fprintf(stderr, "--level must be 0..9\n"); return 2; }
@@ -123,6 +132,11 @@ static int cmdEncode(int argc, char** argv) {
     h.total_frames = frames;
     memcpy(h.pcm_hash, d, 16);
     h.exact = exact;
+    {
+        avtags::Tags tags;
+        if (!tagcli::gather(in, topt, tags, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+        w.setTags(tags);
+    }
     if (!w.close(h, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     double dur = (double)frames / h.sample_rate;
     double rawBytes = (double)frames * h.channels * ((h.bits + 7) / 8);
@@ -139,7 +153,8 @@ static int cmdEncode(int argc, char** argv) {
     return 0;
 }
 
-static int decodeAll(const std::string& in, const std::string* out, double start, double duration) {
+static int decodeAll(const std::string& in, const std::string* out, double start, double duration,
+                     const std::string& coverOut = "", bool noTags = false) {
     AnneReader r;
     std::string err;
     if (!r.open(in, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
@@ -152,6 +167,8 @@ static int decodeAll(const std::string& in, const std::string* out, double start
     uint64_t expect = h.total_frames > startFrame ? h.total_frames - startFrame : 0;
     if (maxFrames >= 0) expect = std::min<uint64_t>(expect, (uint64_t)maxFrames);
     WavOut wo;
+    if (!noTags) wo.setExtraChunk(avtags::wavInfo(r.tags()));
+    if (!coverOut.empty() && !tagcli::writeCover(r.tags(), coverOut, &err)) fprintf(stderr, "warning: %s\n", err.c_str());
     if (out && !wo.open(*out, pi, expect, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     Sha256 hash;
     std::vector<int32_t> pcm((size_t)h.block_size * h.channels);
@@ -211,14 +228,18 @@ static int cmdDecode(int argc, char** argv) {
     if (argc < 2) { usage(); return 2; }
     std::string in = argv[0], out = argv[1];
     double start = 0, duration = -1;
+    std::string coverOut;
+    bool noTags = false;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
+        if (a == "--no-tags") { noTags = true; continue; }
         if (i + 1 >= argc) { fprintf(stderr, "%s needs a value\n", a.c_str()); return 2; }
         if (a == "--start") start = atof(argv[++i]);
         else if (a == "--duration") duration = atof(argv[++i]);
+        else if (a == "--cover-out") coverOut = argv[++i];
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
-    return decodeAll(in, &out, start, duration);
+    return decodeAll(in, &out, start, duration, coverOut, noTags);
 }
 
 static int cmdInfo(const char* path) {
@@ -238,6 +259,48 @@ static int cmdInfo(const char* path) {
     size_t blocks = 0, bytes = 0;
     while (r.next(b)) { blocks++; bytes += b.size; }
     printf("\n  blocks          %zu (%zu payload bytes, %d damaged)\n", blocks, bytes, r.corruptBlocks());
+    if (!r.tags().empty()) {
+        printf("  tags\n");
+        tagcli::print(r.tags(), "    ");
+    }
+    return 0;
+}
+
+static int cmdTags(int argc, char** argv) {
+    if (argc < 1) { usage(); return 2; }
+    std::string err, coverOut;
+    for (int i = 1; i < argc; i++) {
+        std::string a = argv[i];
+        if (a == "--cover-out" && i + 1 < argc) coverOut = argv[++i];
+        else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
+    }
+    AnneReader r;
+    if (!r.open(argv[0], &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    if (r.tags().empty()) printf("(no tags)\n");
+    tagcli::print(r.tags(), "");
+    if (!coverOut.empty() && !tagcli::writeCover(r.tags(), coverOut, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    return 0;
+}
+
+static int cmdTag(int argc, char** argv) {
+    if (argc < 1) { usage(); return 2; }
+    tagcli::Options o;
+    for (int i = 1; i < argc; i++) {
+        std::string a = argv[i];
+        if (!tagcli::parse(a, i, argc, argv, o)) { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
+    }
+    AnneReader r;
+    std::string err;
+    if (!r.open(argv[0], &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    avtags::Tags t = o.clear ? avtags::Tags() : r.tags();
+    if (!o.from.empty()) {
+        avtags::Tags src;
+        if (!ancle::FfmpegPipe::probeTags(o.from, src)) { fprintf(stderr, "error: cannot read tags from %s (needs ffprobe)\n", o.from.c_str()); return 1; }
+        for (auto& x : src.text) t.set(x.key, x.value);
+        if (!src.pictures.empty()) t.pictures = src.pictures;
+    }
+    if (!tagcli::apply(t, o, &err) || !rewriteAnneTags(argv[0], t, &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    tagcli::print(t, "");
     return 0;
 }
 
@@ -248,6 +311,8 @@ int main(int argc, char** argv) {
     if (c == "decode") return cmdDecode(argc - 2, argv + 2);
     if (c == "test" && argc >= 3) return decodeAll(argv[2], nullptr, 0, -1);
     if (c == "info" && argc >= 3) return cmdInfo(argv[2]);
+    if (c == "tags") return cmdTags(argc - 2, argv + 2);
+    if (c == "tag") return cmdTag(argc - 2, argv + 2);
     usage();
     return 2;
 }

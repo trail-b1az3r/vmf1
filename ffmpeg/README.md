@@ -56,13 +56,26 @@ ffplay clip.vmf1
 Options (`ffmpeg -h encoder=libancle`, `-h encoder=libanle`, `-h muxer=vmf1`):
 
 * `libancle`: `-q:a 0..10` (VBR), `-b:a` (ABR, or CBR with `-mode cbr`), `-layers 1..3`,
-  `-entropy acm|lm|mix`, `-keyint`, `-complexity`, `-lowpass`, `-model file.anlm`.
+  `-entropy acm|lm|mix`, `-keyint`, `-complexity`, `-lowpass`, `-model file.anlm`,
+  `-denoise 1..10` (noise reduction before coding, off by default; see below).
   Decoder: `-layers` (0 = all), `-model`.
 * `libanle`: `-anle_level 0..9`, `-anle_block` (frames per block, default 8192),
   `-anle_effort 0..9` (or `-compression_level`), `-anle_bits`. 24-bit sources stay 24-bit.
   Audio from a lossy decoder (AAC, MP3, Opus) reaches the encoder as 32-bit samples; add
   `-sample_fmt s16` for a file about a quarter of the size, the same choice the `anle` tool makes.
 * `vmf1` muxer: `-cluster_seconds` (default 1), `-cluster_bytes` (default 1 MiB).
+
+Tags and cover art: the `.ancl` and `.anne` muxers write the file's metadata (`-metadata`, or what
+FFmpeg copies from the input) and one cover picture (JPEG, PNG, WebP, GIF or BMP) into the file's
+tags chunk, and the demuxers read them back, with the cover as an attached picture:
+
+```bash
+ffmpeg -i song.m4a -map 0 -c:a libancle -c:v copy song.ancl   # keeps title, artist, ... and the cover
+ffmpeg -i song.flac -map 0 -c:a libanle -c:v copy song.anne
+ffprobe song.ancl                                               # shows the tags
+```
+
+Without `-map 0 -c:v copy` FFmpeg still copies the text tags but leaves the cover out.
 
 ANCLE is lossy. ANLE level 0 is lossless; levels 1 to 9 round low bits that sit under the
 masking threshold and are never more than 6.35 % smaller than lossless. Neither applies any
@@ -82,7 +95,7 @@ dynamic range compression.
 
 ## Tested
 
-`ffmpeg/test_fork.sh` runs 34 checks against the `anle`, `ancle` and `vmf1` tools:
+`ffmpeg/test_fork.sh` runs its checks against the `anle`, `ancle` and `vmf1` tools:
 
 ```bash
 FF=~/ffmpeg-vmf1/ffmpeg TOOLS=~/ffmpeg-vmf1/deps/bin ./ffmpeg/test_fork.sh

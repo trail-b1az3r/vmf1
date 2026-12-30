@@ -485,6 +485,86 @@ std::vector<uint8_t> Encoder::codeFrame(std::vector<ElementFrame>& ef, std::vect
 
 static double peOf(double E, double N) { return E > N ? std::log2(E / N) : 0.0; }
 
+// Noise reduction (cfg_.denoise > 0). Runs after the psychoacoustic model, so the masking
+// thresholds still describe the original sound: noise-like bands that are turned down fall under
+// them and cost few or no bits. The noise floor of each long band is the minimum of its smoothed
+// level over the last ~2 s (minimum statistics); the gain is a spectral-subtraction gain with a
+// floor, rising at once and falling slowly so it does not "pump". Tonal bands keep their level.
+void Encoder::denoise(int ch, int win, ChanAnalysis& a) {
+    constexpr int kHist = 240;  // ~5 s of long frames at 48 kHz
+    const BandLayout& L = longBands();
+    const int nb = L.nbands;
+    if (dn_.empty()) dn_.resize(cfg_.channels);
+    DenoiseState& d = dn_[ch];
+    if (d.smooth.empty()) {
+        d.smooth.assign(nb, 0.0);
+        d.gain.assign(nb, 1.0);
+        d.post.assign(nb, 1.0);
+        d.hist.assign(kHist, std::vector<double>(nb, 1e300));
+    }
+    const double s = std::min(10.0, std::max(0.0, (double)cfg_.denoise));
+    const double over = 0.5 + 0.25 * s;                         // how hard to push noise down
+    const double gmin = std::pow(10.0, -(2.0 + 1.2 * s) / 20.0);  // floor -3.2 dB .. -14 dB
+    if (win != WIN_SHORT) {
+        for (int b = 0; b < nb; b++) {
+            int w = L.edges[b + 1] - L.edges[b];
+            double e = a.energy[0][b] / w;
+            d.smooth[b] = d.filled ? 0.85 * d.smooth[b] + 0.15 * e : e;
+            d.hist[d.pos][b] = d.smooth[b];
+        }
+        d.pos = (d.pos + 1) % kHist;
+        d.filled = std::min(d.filled + 1, kHist);
+        double total = 0;
+        for (int b = 0; b < nb; b++) total += a.energy[0][b];
+        const double binHz = cfg_.sample_rate / (2.0 * kFrame);
+        for (int b = 0; b < nb; b++) {
+            int lo = L.edges[b], hi = L.edges[b + 1], w = hi - lo;
+            double e = a.energy[0][b] / w, nmin = 1e300;
+            // Below 300 Hz steady bass notes look like a noise floor: leave them alone.
+            if (hi * binHz < 300.0) { d.gain[b] = 1.0; continue; }
+            for (int i = 0; i < d.filled; i++) nmin = std::min(nmin, d.hist[i][b]);
+            double g = 1.0;
+            if (d.filled >= 16 && e > 0) {
+                double noise = std::max(1.2 * nmin, 1e-30);
+                double post = e / noise;
+                // Decision-directed a-priori SNR (Ephraim-Malah): smooth, so no "musical noise".
+                double prio = 0.98 * d.gain[b] * d.gain[b] * d.post[b] + 0.02 * std::max(post - 1.0, 0.0);
+                d.post[b] = post;
+                g = std::max(prio / (prio + over), gmin);
+                // Keep tonal (peaky) bands: spectral flatness near 0 dB means noise-like.
+                double slog = 0;
+                for (int k = lo; k < hi; k++) slog += std::log10((double)a.coef[k] * a.coef[k] + 1e-12);
+                double sfm = 10.0 * (slog / w - std::log10(e + 1e-12));
+                double ton = std::min(1.0, std::max(0.0, (sfm + 4.0) / -20.0));
+                if (w < 4) ton = 1.0;  // too few bins to tell
+                g = 1.0 - (1.0 - g) * (1.0 - ton);
+                // A band that carries much of the frame's energy is music, not background noise.
+                if (a.energy[0][b] > 0.01 * total) g = std::max(g, 0.89);
+            }
+            g = g > d.gain[b] ? g : 0.7 * d.gain[b] + 0.3 * g;
+            d.gain[b] = g;
+            if (g < 1.0) {
+                for (int k = lo; k < hi; k++) a.coef[k] *= (float)g;
+                a.energy[0][b] *= g * g;
+            }
+        }
+    } else {
+        // Short blocks (transients): reuse the long-band gains, mapped by frequency.
+        const BandLayout& S = shortBands();
+        for (int sb = 0; sb < S.nbands; sb++) {
+            int centre = ((S.edges[sb] + S.edges[sb + 1]) / 2) * (kFrame / kShortLen);
+            int lb = 0;
+            while (lb + 1 < nb && L.edges[lb + 1] <= centre) lb++;
+            double g = d.gain[lb];
+            if (g >= 1.0) continue;
+            for (int j = 0; j < kNumShort; j++) {
+                for (int k = S.edges[sb]; k < S.edges[sb + 1]; k++) a.coef[j * kShortLen + k] *= (float)g;
+                a.energy[j][sb] *= g * g;
+            }
+        }
+    }
+}
+
 void Encoder::encodeFrame(bool last) {
     const int64_t t = base_;
     const bool key = (t % cfg_.keyframe_interval) == 0;
@@ -509,6 +589,7 @@ void Encoder::encodeFrame(bool last) {
         for (size_t i = 0; i < chs.size(); i++) {
             analyse(chs[i], t, win, an[e][i]);
             psy(chs[i], win, an[e][i]);
+            if (cfg_.denoise > 0.f && !map_.lfe[e]) denoise(chs[i], win, an[e][i]);
         }
         if (win == WIN_SHORT) stats_.short_frames++;
         if (ef[e].pair && cfg_.allow_ms) {

@@ -43,6 +43,7 @@ typedef struct ancle_encoder_config {
     float lowpass_hz;      /* 0 = automatic */
     int allow_short_blocks;
     int allow_mid_side;
+    float denoise;         /* noise reduction before coding: 0 = off (default), 1..10 = stronger */
 } ancle_encoder_config;
 
 typedef struct ancle_stream_info {
@@ -115,6 +116,27 @@ ANCLE_API void ancle_extractor_destroy(ancle_extractor* x);
 
 /* Token model helpers (for training tools): predicts the 16-entry frequency table for a feature vector. */
 ANCLE_API int ancle_model_predict(const char* model_path, const uint8_t* feat, size_t count, uint16_t* freq_out);
+
+
+/* ---- tags and cover art (title, artist, album, ... and pictures) */
+typedef struct ancle_tag {
+    int kind;                 /* 1 = text tag, 2 = picture */
+    const char* key;          /* text: lower-case key, e.g. "title", "artist", "album" */
+    const char* value;        /* text: UTF-8 value */
+    int picture_type;         /* picture: ID3v2/FLAC type, 3 = front cover */
+    const char* mime;         /* picture: e.g. "image/jpeg" */
+    const char* description;  /* picture */
+    const uint8_t* data;      /* picture bytes */
+    size_t size;
+} ancle_tag;
+typedef void (*ancle_tag_callback)(void* user, const ancle_tag* tag);
+/* Reads the tags of a .ancl file without decoding it: calls fn once for every tag and picture
+ * (the pointers are valid during the call only). Returns how many there were (0 = none), or -1
+ * if the file cannot be read. */
+ANCLE_API int ancle_read_tags(const char* path, ancle_tag_callback fn, void* user);
+/* Copies the tags and cover art of any file FFmpeg reads (FLAC, M4A, MP3, MP4, ...) into an
+ * existing .ancl file, replacing its tags; needs ffprobe. Returns how many were copied, or -1. */
+ANCLE_API int ancle_copy_tags(const char* ancl_path, const char* source_path, char* err, size_t errlen);
 
 #ifdef __cplusplus
 }

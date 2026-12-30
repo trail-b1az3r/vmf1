@@ -41,7 +41,7 @@ typedef struct LibAncleEncContext {
     uint64_t total;         ///< samples per channel pushed
 
     int mode, entropy, layers, keyint, complexity, short_blocks, mid_side;
-    float quality, lowpass;
+    float quality, lowpass, denoise;
     char *model;
 } LibAncleEncContext;
 
@@ -84,6 +84,7 @@ static av_cold int libancle_encode_init(AVCodecContext *avctx)
     if (s->keyint > 0)      cfg.keyframe_interval = s->keyint;
     if (s->complexity >= 0) cfg.complexity        = s->complexity;
     if (s->lowpass > 0)     cfg.lowpass_hz        = s->lowpass;
+    cfg.denoise = s->denoise;
     if (s->short_blocks >= 0) cfg.allow_short_blocks = s->short_blocks;
     if (s->mid_side >= 0)     cfg.allow_mid_side     = s->mid_side;
     if (s->model && *s->model) cfg.model_path      = s->model;
@@ -212,6 +213,7 @@ static const AVOption libancle_enc_options[] = {
     { "lowpass", "Low-pass frequency in Hz (0 = automatic)", OFFSET(lowpass), AV_OPT_TYPE_FLOAT, { .dbl = 0 }, 0, 192000, FLAGS },
     { "short_blocks", "Allow short blocks for transients", OFFSET(short_blocks), AV_OPT_TYPE_BOOL, { .i64 = -1 }, -1, 1, FLAGS },
     { "mid_side", "Allow mid/side stereo", OFFSET(mid_side), AV_OPT_TYPE_BOOL, { .i64 = -1 }, -1, 1, FLAGS },
+    { "denoise", "Noise reduction strength 1..10 before coding (0 = off). Smaller files from noisy recordings; it changes the sound", OFFSET(denoise), AV_OPT_TYPE_FLOAT, { .dbl = 0 }, 0, 10, FLAGS },
     { "model", "Token model file (.anlm); default: the built-in model", OFFSET(model), AV_OPT_TYPE_STRING, { .str = NULL }, 0, 0, FLAGS },
     { NULL },
 };

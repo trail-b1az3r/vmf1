@@ -94,7 +94,10 @@ All integers are little-endian.
 
 Then the blocks: `ANLB`, u64 first frame, u32 frames, u32 payload size, u32 CRC-32 (of first
 frame through payload size, then the payload), payload. Then the index: `ANIX`, u32 count, and for
-each block u64 first frame and u64 file offset. Then the trailer: u64 index offset, `ANED`.
+each block u64 first frame and u64 file offset. Then, optionally, the tags chunk: `ANMD`, u32 size,
+u32 CRC-32 of the payload, payload (title, artist, album, cover art and so on; the same payload as
+the `.ancl` tags chunk in `docs/ANCLE_BITSTREAM.md`). Then the trailer: u64 index offset, `ANED`.
+Tags are never part of the PCM hash, so editing them leaves `anle test` passing.
 
 A decoder that meets a block with a bad CRC, or a gap in the frame numbers, outputs silence of the
 right length, keeps going, and reports it. `anle test` and a full `anle decode` exit with status 3
@@ -114,6 +117,9 @@ ffmpeg -i song.anne song.wav
 
 In FFmpeg a packet is a `u32le` frame count followed by one block payload, and the extradata is
 the 51-byte header.
+
+`anle_read_tags(path, callback, user)` lists a file's tags and cover art (one callback per item),
+for players that want to show them. `ancle_read_tags` does the same for `.ancl`.
 
 ## Measured results
 

@@ -172,6 +172,30 @@ instead of 128.5 kbit/s), so it is the setting for lossy networks. Files on disk
 protected by CRCs and normally do not lose packets. Real packet-loss concealment (keyframe-free
 recovery, or redundancy) is future work.
 
+## Optional noise reduction (`--denoise`)
+
+Off by default. With `--denoise N` (1 to 10) the encoder lowers each band towards zero where it
+sits close to the measured noise floor (minimum statistics over about 5 s, Wiener-style gain,
+tonal bands and bands under 300 Hz left alone) before quantising. Less noise to code means a
+smaller file; it also changes the sound, so it is meant for noisy recordings. Measured on 15 s
+clips at `-q 6`. Size is against the same encode without noise reduction; SNR is against the clean
+source and was 26.2 dB for the clean vocal clip without noise reduction:
+
+| clip | input | `--denoise 3` | `--denoise 6` | `--denoise 10` |
+|---|---|---:|---:|---:|
+| vocal music | clean | −5.3 % (SNR 23.5 dB) | −8.4 % (22.2 dB) | −12.3 % (21.1 dB) |
+| vocal music | pink noise at −45 dBFS | −11.2 % | −17.6 % | −24.2 % |
+| vocal music | pink noise at −35 dBFS | −19.6 % | −31.6 % | −42.5 % |
+| strings | clean | −4.9 % | −8.9 % | −13.1 % |
+| strings | pink noise at −45 dBFS | −22.6 % | −34.1 % | −40.4 % |
+| strings | pink noise at −35 dBFS | −26.0 % | −40.7 % | −48.8 % |
+| held-out waltz | clean | −2.9 % | −4.2 % | −5.3 % |
+| held-out waltz | pink noise at −45 dBFS | −29.3 % | −45.7 % | −57.0 % |
+| held-out waltz | pink noise at −35 dBFS | −30.1 % | −47.1 % | −58.9 % |
+
+On the noisy inputs the SNR against the clean source stayed about the same as without noise
+reduction, so the bits saved were mostly spent on noise. No listening test has been done yet.
+
 ## VMF1
 
 Measured with a 6 s 640×360 test clip at 30 fps (and 320×180 for AV2), ANCLE audio:

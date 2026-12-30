@@ -31,6 +31,7 @@
 #include "avio_internal.h"
 #include "internal.h"
 #include "mux.h"
+#include "vmf1tags.h"
 
 #define ANCLE_FRAME 1024
 
@@ -46,12 +47,55 @@ typedef struct AnclMuxContext {
     unsigned index_alloc;
     int nb_index;
     int64_t next_frame;
+    int audio;
+    VMF1TagsPicture cover;
 } AnclMuxContext;
+
+/* One ANCLE audio stream, plus optionally one cover picture (an attached-picture video stream). */
+static int find_streams(AVFormatContext *s, enum AVCodecID audio_id, int *audio)
+{
+    *audio = -1;
+    for (int i = 0; i < s->nb_streams; i++) {
+        AVCodecParameters *par = s->streams[i]->codecpar;
+        if (par->codec_type == AVMEDIA_TYPE_AUDIO && par->codec_id == audio_id && *audio < 0) {
+            *audio = i;
+        } else if (par->codec_type == AVMEDIA_TYPE_VIDEO && vmf1tags_image_mime(par->codec_id)) {
+            /* cover art */
+        } else {
+            av_log(s, AV_LOG_ERROR, "Stream %d: this format holds one %s audio stream and one cover "
+                   "picture (JPEG, PNG, WebP, GIF or BMP), not %s\n", i, avcodec_get_name(audio_id),
+                   avcodec_get_name(par->codec_id));
+            return AVERROR(EINVAL);
+        }
+    }
+    if (*audio < 0) {
+        av_log(s, AV_LOG_ERROR, "No %s audio stream\n", avcodec_get_name(audio_id));
+        return AVERROR(EINVAL);
+    }
+    return 0;
+}
+
+static int keep_cover(AVFormatContext *s, AVPacket *pkt, VMF1TagsPicture *cover)
+{
+    if (cover->size)
+        return 0;
+    cover->data = av_memdup(pkt->data, pkt->size);
+    if (!cover->data)
+        return AVERROR(ENOMEM);
+    cover->size = pkt->size;
+    cover->codec_id = s->streams[pkt->stream_index]->codecpar->codec_id;
+    return 0;
+}
 
 static int ancl_init(AVFormatContext *s)
 {
     AnclMuxContext *c = s->priv_data;
-    AVCodecParameters *par = s->streams[0]->codecpar;
+    AVCodecParameters *par;
+    int ret;
+
+    if ((ret = find_streams(s, AV_CODEC_ID_ANCLE, &c->audio)) < 0)
+        return ret;
+    par = s->streams[c->audio]->codecpar;
 
     if (par->extradata_size < 40 || memcmp(par->extradata, "ANCL", 4) ||
         AV_RL16(par->extradata + 5) != par->extradata_size) {
@@ -63,7 +107,7 @@ static int ancl_init(AVFormatContext *s)
     if (!c->header)
         return AVERROR(ENOMEM);
     c->pre_skip = AV_RL16(c->header + 18);
-    avpriv_set_pts_info(s->streams[0], 64, 1, par->sample_rate);
+    avpriv_set_pts_info(s->streams[c->audio], 64, 1, par->sample_rate);
     return 0;
 }
 
@@ -130,6 +174,9 @@ static int ancl_write_packet(AVFormatContext *s, AVPacket *pkt)
     int key = !!(pkt->flags & AV_PKT_FLAG_KEY), ret;
     int64_t frame;
 
+    if (pkt->stream_index != c->audio)
+        return keep_cover(s, pkt, &c->cover);
+
     if (side && side_size == c->header_size && !memcmp(side, "ANCL", 4)) {
         memcpy(c->header, side, c->header_size);
         c->header_updated = 1;
@@ -168,6 +215,7 @@ static int ancl_write_trailer(AVFormatContext *s)
         avio_wl64(pb, c->index[i][0]);
         avio_wl64(pb, c->index[i][1]);
     }
+    vmf1tags_write(s, "AnMd", s->streams[c->audio]->metadata, &c->cover);
     avio_wl64(pb, ix_off);
     ffio_wfourcc(pb, "AnEd");
 
@@ -192,6 +240,7 @@ static void ancl_deinit(AVFormatContext *s)
     c->nb_page = 0;
     av_freep(&c->header);
     av_freep(&c->index);
+    av_freep(&c->cover.data);
 }
 
 const FFOutputFormat ff_ancl_muxer = {
@@ -204,7 +253,7 @@ const FFOutputFormat ff_ancl_muxer = {
     .p.audio_codec    = AV_CODEC_ID_ANCLE,
     .p.video_codec    = AV_CODEC_ID_NONE,
     .p.subtitle_codec = AV_CODEC_ID_NONE,
-    .flags_internal   = FF_OFMT_FLAG_MAX_ONE_OF_EACH | FF_OFMT_FLAG_ONLY_DEFAULT_CODECS,
+    .flags_internal   = FF_OFMT_FLAG_MAX_ONE_OF_EACH,
     .init             = ancl_init,
     .deinit           = ancl_deinit,
     .write_header     = ancl_write_header,

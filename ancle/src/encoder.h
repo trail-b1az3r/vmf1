@@ -25,6 +25,10 @@ struct EncoderConfig {
     bool allow_short = true;
     bool allow_ms = true;
     int profile = 0;
+    // Optional noise reduction before coding, 0 = off (default), 1..10 = stronger. It lowers
+    // steady background noise (hiss, hum, room tone) in noise-like bands, which saves bits.
+    // Tonal bands are left alone. It changes the sound, so it is never on unless asked for.
+    float denoise = 0.f;
 };
 
 struct EncodedPacket {
@@ -66,6 +70,7 @@ private:
     bool transientAt(int ch, int64_t frame);
     void analyse(int ch, int64_t frame, int win, ChanAnalysis& a);
     void psy(int ch, int win, ChanAnalysis& a);
+    void denoise(int ch, int win, ChanAnalysis& a);
     void quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, double offsetDb, int maxBand,
                          bool lfe);
     void computeRefinement(ChannelFrame& cf, const ChanAnalysis& a, int layers);
@@ -94,6 +99,14 @@ private:
     double reservoir_ = 0;
     int maxBandLong_ = 0, maxBandShort_ = 0;
     std::string warning_;
+    // Noise reduction state per channel: recent smoothed band levels (for the minimum-statistics
+    // noise floor) and the current band gains.
+    struct DenoiseState {
+        std::vector<std::vector<double>> hist;
+        std::vector<double> smooth, gain, post;
+        int pos = 0, filled = 0;
+    };
+    std::vector<DenoiseState> dn_;
 };
 
 }  // namespace ancle

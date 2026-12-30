@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "codec.h"
+#include "tags.h"
 
 namespace ancle {
 
@@ -29,6 +30,8 @@ public:
     bool open(const std::string& path, const StreamHeader& h, std::string* err);
     bool open(ByteSink* sink, const StreamHeader& h);  // sink is not owned
     void write(const std::vector<uint8_t>& pkt, int64_t frameIndex, bool keyframe);
+    // Tags and cover art, written after the index when the file is closed.
+    void setTags(const avtags::Tags& t) { tags_ = t; }
     // Writes the last page, the seek index and patches total_samples into the header.
     bool close(uint64_t totalSamples, std::string* err);
 
@@ -43,7 +46,11 @@ private:
     bool pageKey_ = false;
     std::vector<std::pair<int64_t, uint64_t>> index_;  // keyframe frame index -> file offset
     uint64_t offset_ = 0;
+    avtags::Tags tags_;
 };
+
+// Rewrites the tags of an existing .ancl file in place (the packets are not touched).
+bool rewriteAnclTags(const std::string& path, const avtags::Tags& tags, std::string* err);
 
 class AnclReader {
 public:
@@ -56,6 +63,7 @@ public:
     int64_t seekFrame(int64_t frame);
     int64_t frameCount() const { return frameCount_; }
     int corruptPages() const { return corruptPages_; }
+    const avtags::Tags& tags() const { return tags_; }
 
 private:
     bool readPage();
@@ -69,6 +77,7 @@ private:
     size_t dataEnd_ = 0;
     int64_t frameCount_ = 0;
     int corruptPages_ = 0;
+    avtags::Tags tags_;
 };
 
 }  // namespace ancle

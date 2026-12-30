@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "tags.h"
+
 #if !defined(_WIN32)
 #include <sys/wait.h>
 #include <unistd.h>
@@ -130,6 +132,108 @@ public:
         if (!ok && err) *err = "FFmpeg could not decode the input's audio (see the message above)";
         return ok;
 #endif
+    }
+
+    // Reads the source's tags (title, artist, album, ...) and its cover art, if FFmpeg can see
+    // them (MP4/M4A, FLAC, MP3/ID3, Ogg/Opus, Matroska, WAV LIST/INFO, ...). Returns false if
+    // ffprobe is not available; tags are then simply not copied.
+    static bool probeTags(const std::string& path, avtags::Tags& tags) {
+        const char* probe = getenv("ANCLE_FFPROBE") ? getenv("ANCLE_FFPROBE") : "ffprobe";
+        std::string out;
+        if (path == "-" || !capture({probe, "-v", "error", "-show_entries",
+                                     "format_tags:stream=index,codec_type,codec_name:stream_tags:stream_disposition=attached_pic",
+                                     "-of", "flat", path}, out))
+            return false;
+        struct Kv { std::string key, value; };
+        std::vector<Kv> lines;
+        size_t i = 0;
+        while (i < out.size()) {
+            size_t e = out.find('\n', i);
+            if (e == std::string::npos) e = out.size();
+            std::string ln = out.substr(i, e - i);
+            i = e + 1;
+            size_t eq = ln.find('=');
+            if (eq == std::string::npos) continue;
+            std::string k = ln.substr(0, eq), v = ln.substr(eq + 1);
+            if (v.size() >= 2 && v.front() == '"' && v.back() == '"') {
+                std::string u;
+                for (size_t j = 1; j + 1 < v.size(); j++) {
+                    if (v[j] == '\\' && j + 2 < v.size()) {
+                        char c = v[++j];
+                        u += c == 'n' ? '\n' : c == 'r' ? '\r' : c;
+                    } else {
+                        u += v[j];
+                    }
+                }
+                v = u;
+            }
+            lines.push_back({k, v});
+        }
+        static const char* skip[] = {"major_brand", "minor_version", "compatible_brands", "handler_name", "vendor_id",
+                                     "encoder", "duration", "creation_time", "language", "encoded_by_ffmpeg"};
+        auto wanted = [&](const std::string& k) {
+            for (auto s : skip)
+                if (k == s) return false;
+            return !k.empty();
+        };
+        auto lower = [](std::string k) {
+            for (auto& c : k) c = (char)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+            return k;
+        };
+        // Container tags first, then the first audio stream's (Ogg, Opus and some Matroska files
+        // keep them there).
+        for (auto& l : lines)
+            if (l.key.rfind("format.tags.", 0) == 0 && wanted(lower(l.key.substr(12)))) tags.set(l.key.substr(12), l.value);
+        std::string audio, cover, coverCodec;
+        for (auto& l : lines) {
+            size_t a = std::string("streams.stream.").size();
+            if (l.key.rfind("streams.stream.", 0) != 0) continue;
+            size_t dot = l.key.find('.', a);
+            if (dot == std::string::npos) continue;
+            std::string idx = l.key.substr(a, dot - a), field = l.key.substr(dot + 1);
+            if (field == "codec_type" && l.value == "audio" && audio.empty()) audio = idx;
+            if (field == "disposition.attached_pic" && l.value == "1" && cover.empty()) cover = idx;
+        }
+        for (auto& l : lines) {
+            std::string pre = "streams.stream." + audio + ".tags.";
+            if (!audio.empty() && l.key.rfind(pre, 0) == 0) {
+                std::string k = lower(l.key.substr(pre.size()));
+                if (wanted(k) && !tags.get(k)) tags.set(k, l.value);
+            }
+            if (!cover.empty() && l.key == "streams.stream." + cover + ".codec_name") coverCodec = l.value;
+        }
+        if (!cover.empty()) {
+            const char* ff = getenv("ANCLE_FFMPEG") ? getenv("ANCLE_FFMPEG") : "ffmpeg";
+            std::string img;
+            if (capture({ff, "-v", "error", "-nostdin", "-i", path, "-map", "0:" + cover, "-c", "copy", "-frames:v", "1",
+                         "-f", "image2pipe", "-"}, img) && !img.empty()) {
+                avtags::Picture p;
+                p.type = 3;
+                p.mime = coverCodec == "png" ? "image/png" : coverCodec == "webp" ? "image/webp"
+                       : coverCodec == "gif" ? "image/gif" : coverCodec == "bmp" ? "image/bmp" : "image/jpeg";
+                p.data.assign(img.begin(), img.end());
+                tags.pictures.push_back(std::move(p));
+            }
+        }
+        return true;
+    }
+
+    // Reads an image file as the front cover (replacing any cover already in tags).
+    static bool loadCover(const std::string& file, avtags::Tags& tags, std::string* err) {
+        FILE* f = fopen(file.c_str(), "rb");
+        if (!f) { if (err) *err = "cannot open " + file; return false; }
+        avtags::Picture p;
+        uint8_t buf[65536];
+        size_t r;
+        while ((r = fread(buf, 1, sizeof(buf), f)) > 0) p.data.insert(p.data.end(), buf, buf + r);
+        fclose(f);
+        p.type = 3;
+        bool png = p.data.size() > 4 && p.data[0] == 0x89 && p.data[1] == 'P';
+        bool webp = p.data.size() > 12 && memcmp(p.data.data() + 8, "WEBP", 4) == 0;
+        p.mime = png ? "image/png" : webp ? "image/webp" : "image/jpeg";
+        tags.pictures.clear();
+        tags.pictures.push_back(std::move(p));
+        return true;
     }
 
 private:

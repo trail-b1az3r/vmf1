@@ -36,6 +36,7 @@
 #include "avio_internal.h"
 #include "demux.h"
 #include "internal.h"
+#include "vmf1tags.h"
 
 #define ANCLE_FRAME 1024
 #define MAX_PAGE (64 << 20)
@@ -95,6 +96,7 @@ static void read_index(AVFormatContext *s, AVStream *st)
             av_add_index_entry(st, off, frame * ANCLE_FRAME - c->pre_skip, 0, 0, AVINDEX_KEYFRAME);
     }
     c->data_end = ix_off;
+    vmf1tags_read(s, ix_off + 8 + (int64_t)count * 16, size - 12, "AnMd");
 }
 
 static int ancl_read_header(AVFormatContext *s)

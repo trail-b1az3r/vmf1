@@ -43,6 +43,7 @@ python3 -m vmf1 backends
 python3 -m vmf1 encode clip.mkv clip.vmf1 --video av1-sw --audio-bitrate 128
 python3 -m vmf1 convert legacy-h264-or-h265.mp4 converted.vmf1 --video av1-sw  # decode H.264/x264 or HEVC/x265, encode VMF1 + ANCLE audio
 python3 -m vmf1 convert legacy-h264-or-h265.mp4 audio.ancl --audio-bitrate 128  # extract any FFmpeg-supported audio and encode ANCLE
+python3 -m vmf1 convert song.m4a song.ancl --audio-denoise 4    # tags and cover art carry over; noise reduction is optional
 python3 -m vmf1 verify clip.vmf1
 python3 -m vmf1 play clip.vmf1
 ```

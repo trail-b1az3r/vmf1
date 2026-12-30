@@ -78,6 +78,39 @@ same "seek in .ancl lands on the same samples as ancle decode --start" \
 q -i "$W/x264.mp4" -vn -c:a libancle -b:a 128k "$W/x264.ancl" && "$TOOLS/ancle" info "$W/x264.ancl" >/dev/null 2>&1 \
   && ok "audio of an H.264 video to .ancl at 128 kbit/s" || bad "H.264 video audio to .ancl"
 
+echo "--- Tags and cover art"
+q -f lavfi -i "color=c=orange:s=64x64:d=1" -frames:v 1 "$W/cover.png"
+q -i "$W/song.m4a" -i "$W/cover.png" -map 0 -map 1 -c copy -disposition:v attached_pic \
+  -metadata title="Ünïcode Song" -metadata artist=Blaze -metadata album="Test LP" "$W/tagged.m4a"
+tag() { "$FFPROBE" -v error -show_entries format_tags="$2" -of csv=p=0 "$1"; }
+pics() { "$FFPROBE" -v error -select_streams v -show_entries stream=codec_name -of csv=p=0 "$1"; }
+for t in "ancl libancle" "anne libanle -sample_fmt s16"; do
+  set -- $t; ext=$1; shift
+  q -i "$W/tagged.m4a" -map 0 -c:a "$@" -c:v copy "$W/ff_tags.$ext"
+  same "FFmpeg keeps the title in .$ext" "$(tag "$W/ff_tags.$ext" title)" "Ünïcode Song"
+  same "FFmpeg keeps the cover art in .$ext" "$(pics "$W/ff_tags.$ext")" "png"
+  q -i "$W/ff_tags.$ext" -map 0:v -c copy -f image2 "$W/cover_out_$ext.png"
+  same "the .$ext cover comes back byte for byte" "$(md5sum < "$W/cover_out_$ext.png")" "$(md5sum < "$W/cover.png")"
+done
+"$TOOLS/ancle" tags "$W/ff_tags.ancl" 2>/dev/null | grep -q "Ünïcode Song" && ok "ancle tags reads FFmpeg's .ancl tags" || bad "ancle tags on FFmpeg's .ancl"
+"$TOOLS/anle" tags "$W/ff_tags.anne" 2>/dev/null | grep -q "cover art" && ok "anle tags reads FFmpeg's .anne cover" || bad "anle tags on FFmpeg's .anne"
+"$TOOLS/anle" test "$W/ff_tags.anne" >/dev/null 2>&1 && ok "a tagged .anne still passes anle test" || bad "anle test on a tagged .anne"
+"$TOOLS/ancle" encode "$W/tagged.m4a" "$W/cli_tags.ancl" 2>/dev/null
+same "FFmpeg reads the ancle CLI's tags" "$(tag "$W/cli_tags.ancl" artist)" "Blaze"
+same "FFmpeg reads the ancle CLI's cover" "$(pics "$W/cli_tags.ancl")" "png"
+"$TOOLS/anle" encode "$W/tagged.m4a" "$W/cli_tags.anne" 2>/dev/null
+same "FFmpeg reads the anle CLI's tags" "$(tag "$W/cli_tags.anne" album)" "Test LP"
+
+echo "--- Noise reduction"
+q -i "$W/cd.wav" -c:a libancle -q:a 6 -denoise 6 "$W/dn.ancl"
+python3 - "$W/dn.ancl" "$W/ff.ancl" <<'PY' && ok "-denoise 6 makes a noisy .ancl smaller" || bad "-denoise 6 did not shrink the file"
+import os, sys
+a, b = os.path.getsize(sys.argv[1]), os.path.getsize(sys.argv[2])
+print(f"      -denoise 6 is {100 * (1 - a / b):.1f}% smaller")
+sys.exit(0 if a < b else 1)
+PY
+same "default ANCLE output is unchanged (noise reduction is off)" "$(pcm "$W/ff.ancl" f32le)" "$(pcm "$W/cli.ancl" f32le)"
+
 echo "--- VMF1"
 if vmf1 encode "$W/x264.mp4" "$W/tool.vmf1" --video av1-sw --crf 40 --preset 10 >/dev/null 2>&1; then
   vmf1 export "$W/tool.vmf1" "$W/tool.mkv" >/dev/null 2>&1

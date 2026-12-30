@@ -15,7 +15,7 @@ def probe_audio(info):
 
 
 def encode(src, info, quality=6.0, bitrate=None, layers=1, entropy=ancle.MIX, model=None, channels=None,
-           sample_rate=None, log=print):
+           sample_rate=None, log=print, denoise=0.0):
     st = probe_audio(info)
     if st is None:
         return None
@@ -24,7 +24,8 @@ def encode(src, info, quality=6.0, bitrate=None, layers=1, entropy=ancle.MIX, mo
     sr = int(sample_rate or st.get("sample_rate", 48000))
     cmd = ["ffmpeg", "-v", "error", "-i", src, "-map", "0:a:0", "-ac", str(ch), "-ar", str(sr), "-f", "f32le", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
-    kw = dict(sample_rate=sr, channels=ch, quality=quality, layers=layers, entropy=entropy, model_path=model)
+    kw = dict(sample_rate=sr, channels=ch, quality=quality, layers=layers, entropy=entropy, model_path=model,
+              denoise=denoise)
     if bitrate:
         kw.update(bitrate=int(bitrate), mode=ancle.ABR)
     enc = ancle.Encoder(**kw)

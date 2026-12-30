@@ -160,8 +160,25 @@ stream header
 pages:  "AnPg" u32 first_frame u8 count u8 flags(bit 0: first packet is a keyframe)
         varint size × count  u32 crc32(first_frame .. sizes, then payloads)  payloads
 index:  "AnIx" u32 count { u64 frame, u64 file_offset } × count     (one per keyframe page)
+tags:   "AnMd" u32 size u32 crc32(payload) payload                    (optional)
 trailer: u64 index_offset "AnEd"
 ```
+
+The tags chunk carries the source's metadata and cover art. It sits after the index, so packet
+data and index offsets do not move when tags are added, changed or removed, and readers that do
+not know it skip it. All integers are little-endian:
+
+```
+payload = u8 version (1)  u32 count  item × count
+item    = u8 kind
+  kind 1 (text):    u16 key_len  key (lower-case UTF-8)  u32 value_len  value (UTF-8)
+  kind 2 (picture): u8 picture_type (ID3/FLAC numbering, 3 = front cover)
+                    u16 mime_len mime  u16 desc_len description  u32 data_len data
+```
+
+Keys use FFmpeg's names (`title`, `artist`, `album`, `album_artist`, `date`, `genre`, `track`,
+`disc`, `comment`, `composer`, `lyrics`, ...). A chunk with a bad CRC is ignored and the audio
+still decodes.
 
 A page holds the packets from one keyframe to the next (at most 255). A page whose CRC fails is
 concealed as lost packets; the decoder resumes at the next keyframe.

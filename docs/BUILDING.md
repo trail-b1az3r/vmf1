@@ -34,7 +34,14 @@ ffmpeg -i song.flac -f wav - | ./ancle/build/ancle encode - song.ancl -q 6
 ./ancle/build/ancle decode song.ancl out.wav --bits 24
 ./ancle/build/ancle decode song.ancl part.wav --start 60 --duration 10   # seek
 ./ancle/build/ancle strip song.ancl song-base.ancl --layers 1          # drop the enhancement layer
+./ancle/build/ancle encode song.m4a song.ancl --denoise 4              # optional noise reduction, smaller file
+./ancle/build/ancle tags song.ancl --cover-out cover.jpg              # list tags, save the cover
+./ancle/build/ancle tag song.ancl --tag title="New title" --cover cover.png
 ```
+
+`encode` copies the source's tags (title, artist, album, ...) and cover art when it can read the
+source with `ffprobe`; `--no-tags`, `--tag KEY=VALUE`, `--cover FILE` and `--no-cover` change
+that. `decode` writes the text tags into the WAV file's INFO chunk. `anle` takes the same options.
 
 To install the token model system-wide (only needed for streams made with an external model):
 

@@ -43,7 +43,7 @@ def main():
     if not (root / "libavformat" / "allformats.c").exists():
         sys.exit(f"{root} is not an FFmpeg source tree")
 
-    for f in (HERE / "files").rglob("*.c"):
+    for f in sorted([*(HERE / "files").rglob("*.c"), *(HERE / "files").rglob("*.h")]):
         dst = root / f.relative_to(HERE / "files")
         shutil.copyfile(f, dst)
         print("copied", dst.relative_to(root))

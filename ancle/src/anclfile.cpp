@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <unistd.h>
 
 namespace ancle {
 
@@ -85,6 +86,8 @@ bool AnclWriter::close(uint64_t totalSamples, std::string* err) {
     std::vector<uint8_t> ix = {'A', 'n', 'I', 'x'};
     put32(ix, (uint32_t)index_.size());
     for (auto& e : index_) { put64(ix, (uint64_t)e.first); put64(ix, e.second); }
+    auto md = avtags::chunk("AnMd", tags_);
+    ix.insert(ix.end(), md.begin(), md.end());
     put64(ix, offset_);
     ix.insert(ix.end(), {'A', 'n', 'E', 'd'});
     out(ix);
@@ -116,6 +119,7 @@ bool AnclReader::openMemory(std::vector<uint8_t> data, std::string* err) {
     pending_.clear();
     pendingPos_ = 0;
     index_.clear();
+    tags_ = avtags::Tags();
     frameCount_ = 0;
     size_t used = 0;
     if (!StreamHeader::parse(buf_.data(), buf_.size(), hdr_, &used, err)) return false;
@@ -133,6 +137,8 @@ bool AnclReader::openMemory(std::vector<uint8_t> data, std::string* err) {
                     index_.push_back({(int64_t)get64(e), get64(e + 8)});
                 }
                 dataEnd_ = (size_t)ixo;
+                size_t md = (size_t)(ixo + 8 + (uint64_t)n * 16);
+                avtags::readChunk("AnMd", buf_.data() + md, buf_.size() - 12 - md, tags_);
             }
         }
     }
@@ -229,6 +235,36 @@ int64_t AnclReader::seekFrame(int64_t frame) {
     }
     pos_ = best;
     return bestFrame;
+}
+
+}  // namespace ancle
+
+namespace ancle {
+
+bool rewriteAnclTags(const std::string& path, const avtags::Tags& tags, std::string* err) {
+    auto fail = [&](const std::string& m) { if (err) *err = m; return false; };
+    FILE* f = fopen(path.c_str(), "r+b");
+    if (!f) return fail("cannot open " + path);
+    std::vector<uint8_t> tail(12);
+    if (fseeko(f, -12, SEEK_END) != 0 || fread(tail.data(), 1, 12, f) != 12 || memcmp(tail.data() + 8, "AnEd", 4) != 0) {
+        fclose(f);
+        return fail(path + " has no index (cut-off file?); tags need a complete .ancl");
+    }
+    uint64_t ixo = get64(tail.data());
+    uint8_t ih[8];
+    if (fseeko(f, (off_t)ixo, SEEK_SET) != 0 || fread(ih, 1, 8, f) != 8 || memcmp(ih, "AnIx", 4) != 0) {
+        fclose(f);
+        return fail(path + ": broken index");
+    }
+    uint64_t end = ixo + 8 + (uint64_t)get32(ih + 4) * 16;
+    std::vector<uint8_t> out = avtags::chunk("AnMd", tags);
+    put64(out, ixo);
+    out.insert(out.end(), {'A', 'n', 'E', 'd'});
+    bool ok = fseeko(f, (off_t)end, SEEK_SET) == 0 && fwrite(out.data(), 1, out.size(), f) == out.size();
+    ok = fflush(f) == 0 && ok;
+    ok = ok && ftruncate(fileno(f), (off_t)(end + out.size())) == 0;
+    fclose(f);
+    return ok ? true : fail("cannot write " + path);
 }
 
 }  // namespace ancle

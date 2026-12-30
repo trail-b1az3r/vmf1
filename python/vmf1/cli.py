@@ -50,14 +50,22 @@ def cmd_encode(a):
     if not a.no_audio:
         entropy = {"acm": ancle.ACM, "lm": ancle.LM, "mix": ancle.MIX}[a.audio_entropy]
         au = audio.encode(a.input, info, a.audio_quality, a.audio_bitrate * 1000 if a.audio_bitrate else None,
-                          a.audio_layers, entropy, a.audio_model, a.audio_channels, a.audio_rate, log=log)
+                          a.audio_layers, entropy, a.audio_model, a.audio_channels, a.audio_rate, log=log,
+                          denoise=getattr(a, "audio_denoise", 0.0))
     tracks = [Track(0, TRACK_VIDEO, v.codec, v.timebase, v.private, v.width, v.height, v.fps, v.bit_depth,
                     encoder=v.encoder)]
     if au:
         tracks.append(Track(1, TRACK_AUDIO, CODEC_ANCLE, (1, au["sample_rate"]), au["header"],
                             sample_rate=au["sample_rate"], channels=au["channels"], pre_skip=au["pre_skip"],
                             encoder="ancle " + ancle.lib.ancle_version().decode()))
-    meta = {"writing_app": "vmf1 0.1.0", "source": os.path.basename(a.input)}
+    meta = {}
+    # Carry the source's tags (title, artist, album, ...) into the VMF1 header.
+    skip = {"major_brand", "minor_version", "compatible_brands", "handler_name", "vendor_id", "encoder",
+            "duration", "creation_time"}
+    for k, val in ((info.get("format") or {}).get("tags") or {}).items():
+        if k.lower() not in skip and isinstance(val, str) and len(val.encode()) < 65535:
+            meta[k.lower()] = val
+    meta.update({"writing_app": "vmf1 0.1.0", "source": os.path.basename(a.input)})
     if a.title:
         meta["title"] = a.title
     with open(a.output, "wb") as f:
@@ -120,7 +128,8 @@ def cmd_convert(a):
             video_bitrate=a.video_bitrate, preset=a.preset, gop=a.gop, scale=a.scale,
             no_audio=a.no_audio, audio_quality=a.audio_quality, audio_bitrate=a.audio_bitrate,
             audio_layers=a.audio_layers, audio_entropy=a.audio_entropy, audio_model=a.audio_model,
-            audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose)
+            audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose,
+            audio_denoise=a.audio_denoise)
         return cmd_encode(args)
     if suffix != ".ancl":
         raise ValueError("output extension must be .ancl (ANCLE audio), .anne (ANLE lossless audio) "
@@ -154,8 +163,13 @@ def cmd_convert(a):
             wav, a.output, quality=a.audio_quality,
             bitrate=int(a.audio_bitrate * 1000) if a.audio_bitrate else 0,
             mode=ancle.ABR if a.audio_bitrate else ancle.VBR,
-            entropy=entropy, model_path=a.audio_model, layers=a.audio_layers)
-    print(f"{a.output}: ANCLE audio, {os.path.getsize(a.output):,} bytes")
+            entropy=entropy, model_path=a.audio_model, layers=a.audio_layers, denoise=a.audio_denoise)
+    try:
+        ntags = ancle.copy_tags(a.output, a.input)  # title, artist, album, cover art, ...
+    except RuntimeError as e:
+        ntags = 0
+        print(f"[vmf1] tags not copied: {e}", file=sys.stderr)
+    print(f"{a.output}: ANCLE audio, {os.path.getsize(a.output):,} bytes" + (f", {ntags} tags" if ntags else ""))
     return 0
 
 
@@ -401,6 +415,8 @@ def main(argv=None):
     e.add_argument("--audio-bitrate", type=float, help="ANCLE ABR in kbit/s")
     e.add_argument("--audio-layers", type=int, default=1)
     e.add_argument("--audio-entropy", choices=["acm", "lm", "mix"], default="mix")
+    e.add_argument("--audio-denoise", type=float, default=0.0,
+                   help="ANCLE noise reduction 1..10 before coding (default off); saves size, changes the sound")
     e.add_argument("--audio-model", help="ANCLE-LM model file (.anlm)")
     e.add_argument("--audio-channels", type=int)
     e.add_argument("--audio-rate", type=int)
@@ -422,6 +438,8 @@ def main(argv=None):
     c.add_argument("--audio-bitrate", type=float)
     c.add_argument("--audio-layers", type=int, default=1)
     c.add_argument("--audio-entropy", choices=["acm", "lm", "mix"], default="mix")
+    c.add_argument("--audio-denoise", type=float, default=0.0,
+                   help="ANCLE noise reduction 1..10 before coding (default off); saves size, changes the sound")
     c.add_argument("--audio-model")
     c.add_argument("--audio-channels", type=int)
     c.add_argument("--audio-rate", type=int)

@@ -34,6 +34,7 @@
 #include "avio_internal.h"
 #include "demux.h"
 #include "internal.h"
+#include "vmf1tags.h"
 
 #define ANLE_HEADER_SIZE 51
 #define MAX_BLOCK (256 << 20)
@@ -78,6 +79,7 @@ static void read_index(AVFormatContext *s, AVStream *st)
             av_add_index_entry(st, off, first, 0, 0, AVINDEX_KEYFRAME);
     }
     c->data_end = ix_off;
+    vmf1tags_read(s, ix_off + 8 + (int64_t)count * 16, size - 12, "ANMD");
 }
 
 static int anne_read_header(AVFormatContext *s)

@@ -129,7 +129,7 @@ std::vector<uint8_t> WavWriter::header(uint64_t frames) const {
     auto p16 = [&](uint32_t v) { h.push_back((uint8_t)v); h.push_back((uint8_t)(v >> 8)); };
     uint32_t fmtSize = ext ? 40 : 16;
     h.insert(h.end(), {'R', 'I', 'F', 'F'});
-    p32(dataSize == 0xFFFFFFFFu ? 0xFFFFFFFFu : 4 + 8 + fmtSize + 8 + dataSize);
+    p32(dataSize == 0xFFFFFFFFu ? 0xFFFFFFFFu : 4 + 8 + fmtSize + (uint32_t)extra_.size() + 8 + dataSize);
     h.insert(h.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
     p32(fmtSize);
     p16(ext ? 0xFFFE : (fl ? 3 : 1));
@@ -147,6 +147,7 @@ std::vector<uint8_t> WavWriter::header(uint64_t frames) const {
         const uint8_t g[14] = {0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
         h.insert(h.end(), g, g + 14);
     }
+    h.insert(h.end(), extra_.begin(), extra_.end());
     h.insert(h.end(), {'d', 'a', 't', 'a'});
     p32(dataSize);
     return h;
@@ -196,8 +197,10 @@ bool WavWriter::close(std::string* err) {
     return ok;
 }
 
-bool writeWav(const std::string& path, const WavData& w, int format, std::string* err) {
+bool writeWav(const std::string& path, const WavData& w, int format, std::string* err,
+              const std::vector<uint8_t>& extraChunk) {
     WavWriter wr;
+    wr.setExtraChunk(extraChunk);
     uint64_t frames = w.samples.size() / w.channels;
     if (!wr.open(path, w.sample_rate, w.channels, w.channel_mask, format, frames, err)) return false;
     if (!wr.write(w.samples.data(), frames)) { if (err) *err = "write error"; return false; }

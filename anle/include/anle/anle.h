@@ -82,6 +82,24 @@ ANLE_API const uint8_t* anle_encode_block(anle_encoder* e, int32_t* pcm, int fra
 /* Fraction of the lossless size saved so far (0 for lossless). */
 ANLE_API double anle_encoder_saved_fraction(const anle_encoder* e);
 
+
+/* ---- tags and cover art (title, artist, album, ... and pictures) */
+typedef struct anle_tag {
+    int kind;                 /* 1 = text tag, 2 = picture */
+    const char* key;          /* text: lower-case key, e.g. "title", "artist", "album" */
+    const char* value;        /* text: UTF-8 value */
+    int picture_type;         /* picture: ID3v2/FLAC type, 3 = front cover */
+    const char* mime;         /* picture: e.g. "image/jpeg" */
+    const char* description;  /* picture */
+    const uint8_t* data;      /* picture bytes */
+    size_t size;
+} anle_tag;
+typedef void (*anle_tag_callback)(void* user, const anle_tag* tag);
+/* Reads the tags of a .anne file without decoding it: calls fn once for every tag and picture
+ * (the pointers are valid during the call only). Returns how many there were (0 = none), or -1
+ * if the file cannot be read. */
+ANLE_API int anle_read_tags(const char* path, anle_tag_callback fn, void* user);
+
 #ifdef __cplusplus
 }
 #endif

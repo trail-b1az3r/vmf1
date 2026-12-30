@@ -1,5 +1,7 @@
 #include "file.h"
 
+#include <unistd.h>
+
 #include <algorithm>
 #include <cstring>
 
@@ -104,7 +106,7 @@ std::vector<uint8_t> WavOut::header(uint64_t frames) const {
     Bytes b;
     uint32_t fmtSize = ext ? 40 : 16;
     b.raw("RIFF", 4);
-    b.u32(dataSize == 0xFFFFFFFFu ? 0xFFFFFFFFu : 4 + 8 + fmtSize + 8 + dataSize);
+    b.u32(dataSize == 0xFFFFFFFFu ? 0xFFFFFFFFu : 4 + 8 + fmtSize + (uint32_t)extra_.size() + 8 + dataSize);
     b.raw("WAVEfmt ", 8);
     b.u32(fmtSize);
     b.u16(ext ? 0xFFFE : 1);
@@ -121,6 +123,7 @@ std::vector<uint8_t> WavOut::header(uint64_t frames) const {
         const uint8_t g[14] = {0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
         b.raw(g, 14);
     }
+    b.raw(extra_.data(), extra_.size());
     b.raw("data", 4);
     b.u32(dataSize);
     return b.v;
@@ -200,6 +203,8 @@ bool AnneWriter::close(const Header& finalHeader, std::string* err) {
     b.raw("ANIX", 4);
     b.u32((uint32_t)index_.size());
     for (auto& e : index_) { b.u64(e.first); b.u64(e.second); }
+    auto md = avtags::chunk("ANMD", tags_);
+    b.raw(md.data(), md.size());
     b.u64(offset_);
     b.raw("ANED", 4);
     bool ok = fwrite(b.v.data(), 1, b.v.size(), f_) == b.v.size();
@@ -235,6 +240,8 @@ bool AnneReader::open(const std::string& path, std::string* err) {
                 for (uint32_t i = 0; i < n; i++)
                     index_.push_back({rd64(buf_.data() + ix + 8 + i * 16), rd64(buf_.data() + ix + 16 + i * 16)});
                 end_ = (size_t)ix;
+                size_t md = (size_t)(ix + 8 + (uint64_t)n * 16);
+                avtags::readChunk("ANMD", buf_.data() + md, buf_.size() - 12 - md, tags_);
             }
         }
     }
@@ -284,6 +291,35 @@ uint64_t AnneReader::seekFrame(uint64_t frame) {
     }
     pos_ = bestPos;
     return best;
+}
+
+}  // namespace anle
+
+namespace anle {
+
+bool rewriteAnneTags(const std::string& path, const avtags::Tags& tags, std::string* err) {
+    auto fail = [&](const std::string& m) { if (err) *err = m; return false; };
+    FILE* f = fopen(path.c_str(), "r+b");
+    if (!f) return fail("cannot open " + path);
+    uint8_t tail[12], ih[8];
+    if (fseeko(f, -12, SEEK_END) != 0 || fread(tail, 1, 12, f) != 12 || memcmp(tail + 8, "ANED", 4) != 0) {
+        fclose(f);
+        return fail(path + " has no index (cut-off file?); tags need a complete .anne");
+    }
+    uint64_t ix = rd64(tail);
+    if (fseeko(f, (off_t)ix, SEEK_SET) != 0 || fread(ih, 1, 8, f) != 8 || memcmp(ih, "ANIX", 4) != 0) {
+        fclose(f);
+        return fail(path + ": broken index");
+    }
+    uint64_t end = ix + 8 + (uint64_t)rd32(ih + 4) * 16;
+    std::vector<uint8_t> out = avtags::chunk("ANMD", tags);
+    for (int i = 0; i < 8; i++) out.push_back((uint8_t)(ix >> (8 * i)));
+    out.insert(out.end(), {'A', 'N', 'E', 'D'});
+    bool ok = fseeko(f, (off_t)end, SEEK_SET) == 0 && fwrite(out.data(), 1, out.size(), f) == out.size();
+    ok = fflush(f) == 0 && ok;
+    ok = ok && ftruncate(fileno(f), (off_t)(end + out.size())) == 0;
+    fclose(f);
+    return ok ? true : fail("cannot write " + path);
 }
 
 }  // namespace anle
