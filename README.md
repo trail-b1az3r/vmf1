@@ -24,6 +24,7 @@ MDCT on a Vulkan GPU; see `docs/HARDWARE.md` for what runs where and measured sp
 | FFmpeg fork: `libancle`/`libanle` codecs, `.vmf1`/`.ancl`/`.anne` demuxers and muxers | `ffmpeg/` | patches FFmpeg 9.1; see `ffmpeg/README.md` |
 | Amplitude Audio SDK codec plugin | `amplitude/` | codec interface tested against SDK sources; not yet run inside a full engine |
 | Benchmarks and robustness tests | `python/bench/` | results in `docs/BENCHMARKS.md` |
+| `ancompare`: listen to a song as the original, ANNE and ANCL in the terminal, switching or cycling on one section | `scripts/ancompare.py` | makes the `.anne` and `.ancl` next to the song, or uses them if they are there |
 
 ## Quick start
 
