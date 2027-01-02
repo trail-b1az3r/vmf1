@@ -39,7 +39,7 @@ const COLORS = {flac:"#8fb3ff",alac:"#b48cff",anne:"#5fd08a",mp3:"#ffd166",aac:"
 const ANCL_SHADES = ["#ffb27a","#ff8a3d","#ff5a1f","#e03a00","#ffd0a8"];
 function colorOf(label){const [c,v]=label.split(" ");if(c==="ancl"||c==="anne"){const vs=[...new Set(D.rows.filter(r=>r.codec===c).map(r=>r.version))];
  const i=vs.indexOf(v);return c==="ancl"?ANCL_SHADES[i%ANCL_SHADES.length]:["#5fd08a","#2fa86a","#a6f0c2"][i%3];}return COLORS[c]||"#ccc";}
-const m=D.meta;document.getElementById("meta").textContent=`${m.when} · ${m.host} · commit ${m.commit||"?"} · lossy codecs compared at ${m.lossy_rate} Hz · ${m.ffmpeg}${m.peaq?" · PEAQ on":" · PEAQ not installed"}`;
+const m=D.meta;document.getElementById("meta").textContent=`${m.when} · ${m.host} · commit ${m.commit||"?"} · lossy codecs compared at ${m.lossy_rate} Hz · ${m.ffmpeg}${m.peaq?" · PEAQ on":" · PEAQ not installed"}${(m.merged||[]).map(x=>` · ${x.runs.join(", ")} added ${x.when} (commit ${x.commit})`).join("")}`;
 const files=[...new Set(D.rows.map(r=>r.file))];let cur=files[0];
 const nav=document.getElementById("files");
 files.forEach(f=>{const b=document.createElement("button");b.textContent=f;b.onclick=()=>{cur=f;draw()};nav.appendChild(b)});

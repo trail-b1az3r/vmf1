@@ -163,6 +163,13 @@ where the music is at -85 dBFS, 40 to 70 dB under the rest of its band. Its whol
 about 104 dB and cannot follow a drop that steep. 23.6–24 kHz is silent there (-132 dBFS). At
 96 kHz the same frequencies are ordinary music and stay under the bound.
 
+In the codec benchmark (`results/codec_bench/`, added with `--merge`) ANCLS 1.1 on the same song
+comes out at 420 kbit/s with 0.2 % audible-level frames and 24.0 dB SNR (ANCL 1.1 at 320 kbit/s:
+0.0 %, 32.5 dB; the bound spends its bits above 20.6 kHz, not below). On the made-up spatial
+files it takes 2220 kbit/s for 7.1.4 and 818 kbit/s for first-order ambisonics, with 0.23 % error
+from 20.6 to 24 kHz on both. The 20.6–24k column is empty for the older rows until the whole
+benchmark is run again.
+
 Cost: ANCLS at 48 kHz is about the bitrate of a high-quality lossy file plus the precise top
 band; at 96 kHz the bound above 24 kHz roughly doubles the size again. Both are well under the
 FLAC (about 5600 kbit/s for this 192 kHz/24-bit file). No listening test was done.
