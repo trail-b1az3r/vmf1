@@ -15,6 +15,8 @@ Keys
   c            cycle: play the section in each version in turn, over and over
   l            loop the section in the current version  - =  section 1 s shorter / longer
   x            clear the section                        q    quit
+  w            waveform of the version playing, or all three stacked at the same moment
+  z  Z         zoom the waveform in / out (10 ms to 10 s)
 
 Needs ffmpeg, the ancle and anle tools from trail-b1az3r/vmf1 (found on PATH, in $VMF1_DIR, in this
 repository's build folders or in ~/.local/lib/highsaber-converter/vmf1), Python with NumPy and curses,
@@ -324,6 +326,45 @@ def fmt_size(n):
     return f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{n / 1024:.0f} KB"
 
 
+BRAILLE = ((0x01, 0x08), (0x02, 0x10), (0x04, 0x20), (0x40, 0x80))   # dot bits by (row in cell, column in cell)
+ZOOMS = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0)      # seconds across the waveform
+
+
+def waveform(x, cols, rows, scale):
+    """Min/max envelope of mono samples x, drawn with braille dots: rows strings of cols characters."""
+    cols, rows = max(1, cols), max(1, rows)
+    dots_x, dots_y = cols * 2, rows * 4
+    grid = [[0] * cols for _ in range(rows)]
+    if len(x) == 0:
+        return [" " * cols for _ in range(rows)]
+    edges = np.linspace(0, len(x), dots_x + 1).astype(int)
+    starts = np.minimum(edges[:-1], len(x) - 1)
+    hi = np.maximum.reduceat(x, starts)
+    lo = np.minimum.reduceat(x, starts)
+    def to_y(v):
+        return np.clip(np.round((1 - (np.clip(v / scale, -1, 1) + 1) / 2) * (dots_y - 1)), 0, dots_y - 1).astype(int)
+    top, bot = to_y(hi), to_y(lo)
+    for dx in range(dots_x):
+        cx, bx = divmod(dx, 2)
+        for dy in range(top[dx], bot[dx] + 1):
+            cy, by = divmod(dy, 4)
+            grid[cy][cx] |= BRAILLE[by][bx]
+    mid = dots_y // 2   # a faint centre line where nothing is drawn
+    cy, by = divmod(mid, 4)
+    for cx in range(cols):
+        if not grid[cy][cx]:
+            grid[cy][cx] = BRAILLE[by][0] | BRAILLE[by][1]
+    return ["".join(chr(0x2800 + c) if c else " " for c in row) for row in grid]
+
+
+def mono(buf, start, end):
+    start, end = max(0, start), min(len(buf), end)
+    if end <= start:
+        return np.zeros(0, np.float32)
+    seg = np.asarray(buf[start:end], dtype=np.float32)
+    return seg.mean(axis=1)
+
+
 def tui(stdscr, player, rows, title):
     curses.curs_set(0)
     curses.use_default_colors()
@@ -334,6 +375,8 @@ def tui(stdscr, player, rows, title):
     curses.init_pair(7, curses.COLOR_WHITE, -1)
     stdscr.timeout(50)
     rate = player.rate
+    view, zoom = "one", ZOOMS.index(0.05)    # waveform: "one" (what's playing) or "all" (the three stacked)
+    lag = int(0.06 * rate)                    # sound reaches the speakers about this much after it's written
     while player.alive:
         stdscr.erase()
         h, w = stdscr.getmaxyx()
@@ -376,12 +419,46 @@ def tui(stdscr, player, rows, title):
         sec = (f"section {fmt_time(a / rate)} to {fmt_time(b / rate)}" if a is not None and b is not None
                else f"section from {fmt_time(a / rate)}" if a is not None else "no section")
         what = {"off": "", "loop": "looping the section", "cycle": "cycling the section through all three"}[mode]
-        put(8, 2, f"{NAMES[cur]} {state}", col | curses.A_BOLD)
-        put(8, 4 + len(NAMES[cur]) + len(state), f"· {sec}" + (f" · {what}" if what else ""))
-        keys = ["1 2 3 pick   Tab next   space pause   ← → 5 s   ↑ ↓ 30 s",
+        put(7, 2, f"{NAMES[cur]} {state}", col | curses.A_BOLD)
+        put(7, 4 + len(NAMES[cur]) + len(state), f"· {sec}" + (f" · {what}" if what else ""))
+
+        # waveform around what you're hearing, at the same moment in each version
+        span = int(ZOOMS[zoom] * rate)
+        centre = pos if paused else max(0, pos - lag)
+        lo, hi = centre - span // 2, centre + span // 2
+        top, bottom = 9, h - 4
+        wcols = max(10, w - 6)
+        shown = [cur] if view == "one" else [0, 1, 2]
+        segs = {i: mono(player.bufs[i], lo, hi) for i in set(shown) | {0}}
+        peak = max(float(np.abs(v).max()) if len(v) else 0.0 for v in segs.values())
+        scale = max(0.02, peak * 1.05)
+        put(8, 2, f"waveform · {ZOOMS[zoom] * 1000:g} ms" if ZOOMS[zoom] < 1 else f"waveform · {ZOOMS[zoom]:g} s",
+            curses.A_DIM)
+        put(8, 2 + 22, "· " + ("the version playing" if view == "one" else "all three, same moment"), curses.A_DIM)
+        room = bottom - top
+        if room >= 2:
+            each = room if view == "one" else max(1, (room - (len(shown) - 1)) // len(shown))
+            y0 = top
+            for i in shown:
+                seg = segs[i]
+                if lo < 0:   # keep the playhead in the middle at the start and end of the song
+                    seg = np.concatenate([np.zeros(-lo, np.float32), seg])
+                if len(seg) < hi - lo:
+                    seg = np.concatenate([seg, np.zeros(hi - lo - len(seg), np.float32)])
+                lines = waveform(seg, wcols, each, scale)
+                mid = wcols // 2     # the playhead, where the waveform leaves room for it
+                lines = [ln[:mid] + "│" + ln[mid + 1:] if ln[mid] == " " else ln for ln in lines]
+                attr = curses.color_pair(i + 1) | (curses.A_BOLD if i == cur else 0)
+                for r, line in enumerate(lines):
+                    put(y0 + r, 4, line, attr)
+                if view == "all":
+                    put(y0, 2, str(i + 1), attr)
+                y0 += each + 1
+
+        keys = ["1 2 3 pick   Tab next   space pause   ← → 5 s   ↑ ↓ 30 s   w waveform view   z Z zoom in/out",
                 "[ ] section start/end   s next 8 s   c cycle   l loop   - = length   x clear   q quit"]
         for i, k in enumerate(keys):
-            put(10 + i, 2, k, curses.A_DIM)
+            put(h - 3 + i, 2, k, curses.A_DIM)
         stdscr.refresh()
 
         k = stdscr.getch()
@@ -425,6 +502,12 @@ def tui(stdscr, player, rows, title):
                 player.b = max(player.a + rate, player.b - rate)
             elif k in (ord("="), ord("+")) and player.a is not None and player.b is not None:
                 player.b = min(player.n, player.b + rate)
+            elif k in (ord("w"), ord("W")):
+                view = "all" if view == "one" else "one"
+            elif k == ord("z"):
+                zoom = max(0, zoom - 1)
+            elif k == ord("Z"):
+                zoom = min(len(ZOOMS) - 1, zoom + 1)
             elif k in (ord("x"), ord("X")):
                 player.a = player.b = None
                 player.mode = "off"
