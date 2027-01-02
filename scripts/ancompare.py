@@ -3,8 +3,9 @@
 
     ancompare.py [FILE] [-b KBPS] [-l LEVEL] [--force]
 
-Asks for an mp3, flac, opus or ogg file when none is given. Makes FILE.anne (ANLE) and FILE.ancl
-(ANCLE) next to it, or uses them when they are already there, then opens a player in the terminal.
+Asks for an mp3, flac, opus or ogg file when none is given. Makes song.anne (ANLE) and song.ancl
+(ANCLE) next to it, or uses them when they are already there and as long as the song (otherwise it
+makes song.mp3.anne and so on), then opens a player in the terminal.
 All three versions play from one clock, so switching keeps your place to the sample.
 
 Keys
@@ -26,6 +27,7 @@ import curses
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -182,19 +184,39 @@ def pcm_args(info, limit48=False):
     return ["-ac", str(ch), "-ar", str(rate), "-c:a", codec, "-f", "wav", "-"]
 
 
+def length_of(tool, path):
+    """Seconds in an .anne or .ancl file, from the tool's info, or None when it can't be read."""
+    out = subprocess.run([tool, "info", str(path)], capture_output=True, text=True)
+    m = re.search(r"(?:total samples|frames)\s+\d+\s+\(([\d.]+) s\)", out.stdout)
+    return float(m.group(1)) if out.returncode == 0 and m else None
+
+
+def pick_output(src, info, tool, ext, folder, force):
+    """song.ext, or song.mp3.ext when a song.ext already there belongs to another file (its length differs)."""
+    for cand in (folder / (src.stem + ext), folder / (src.name + ext)):
+        if force or not cand.exists():
+            return cand, False
+        have = length_of(tool, cand)
+        if have is not None and abs(have - info["duration"]) < 0.25:
+            return cand, True
+    return folder / (src.name + ext), False
+
+
 def make_versions(src, info, bitrate, level, force):
     anle, ancle = need("anle"), need("ancle")
     folder = src.parent if os.access(src.parent, os.W_OK) else CACHE
-    anne, ancl = folder / (src.stem + ".anne"), folder / (src.stem + ".ancl")
+    folder.mkdir(parents=True, exist_ok=True)
+    anne, have_anne = pick_output(src, info, anle, ".anne", folder, force)
+    ancl, have_ancl = pick_output(src, info, ancle, ".ancl", folder, force)
     dec = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(src), "-map", "0:a:0", "-vn"]
     used = {}
-    if anne.exists() and not force:
+    if have_anne:
         used["anne"] = "already there"
     else:
         enc = [anle, "encode", "-", str(anne)] + (["--level", str(level)] if level else [])
         pipe(f"Making {anne.name}", dec + pcm_args(info), enc)
         used["anne"] = "made now"
-    if ancl.exists() and not force:
+    if have_ancl:
         used["ancl"] = "already there"
     else:
         pipe(f"Making {ancl.name}", dec + pcm_args(info, limit48=True), [ancle, "encode", "-", str(ancl), "-b", str(bitrate)])
