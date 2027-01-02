@@ -644,7 +644,7 @@ def write_html(rows, spectra_by_file, path, meta):
         if "freqs" not in sp:
             continue
         freqs = sp["freqs"]
-        edges = 20.0 * 2 ** (np.arange(0, 200) / 24)
+        edges = 20.0 * 2 ** (np.arange(0, 24 * 14) / 24)   # 1/24 octave from 20 Hz to Nyquist
         edges = edges[edges <= freqs[-1]]
         idx = [np.where((freqs >= a) & (freqs < b))[0] for a, b in zip(edges[:-1], edges[1:])]
         keep = [i for i, s in enumerate(idx) if len(s)]
@@ -654,6 +654,12 @@ def write_html(rows, spectra_by_file, path, meta):
             return [round(db(p[idx[i]].mean()), 1) for i in keep]
         spec[f] = {"f": [round(c, 1) for c in cen], "original": red(sp["original"]),
                    "runs": {k: {"dec": red(v[0]), "err": red(v[1])} for k, v in sp.items() if k not in ("freqs", "original")}}
+    Path(path).with_name("spectra.json").write_text(json.dumps(spec, separators=(",", ":")))
+    fill_html(rows, spec, path, meta)
+
+
+def fill_html(rows, spec, path, meta):
+    tpl = (Path(__file__).with_name("codec_bench_report.html")).read_text()
     clean = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()} for r in rows]
     data = json.dumps({"rows": clean, "spectra": spec, "meta": meta}, separators=(",", ":"))
     Path(path).write_text(tpl.replace("/*__DATA__*/null", data).replace("__TITLE__", html.escape(meta["title"])))
@@ -661,7 +667,9 @@ def write_html(rows, spectra_by_file, path, meta):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("inputs", nargs="+", help="audio files (anything FFmpeg reads)")
+    ap.add_argument("inputs", nargs="*", help="audio files (anything FFmpeg reads)")
+    ap.add_argument("--report-only", action="store_true",
+                    help="rebuild report.html and results.md in --out from its results.json and spectra.json")
     ap.add_argument("--out", required=True, help="folder for results.json, results.md and report.html")
     ap.add_argument("--config", default=str(Path(__file__).with_name("codecs.toml")))
     ap.add_argument("--codecs", default="all", help="comma list of: ancl,anne,flac,alac,mp3,aac,m4a,ogg,opus")
@@ -674,6 +682,17 @@ def main():
     ap.add_argument("--peaq", default=shutil.which("peaq"), help="GstPEAQ 'peaq' binary (optional)")
     ap.add_argument("--title", default="Codec benchmark")
     a = ap.parse_args()
+    if a.report_only:
+        out = Path(a.out)
+        res = json.loads((out / "results.json").read_text())
+        spf = out / "spectra.json"
+        spec = json.loads(spf.read_text()) if spf.exists() else {}
+        write_markdown(res["rows"], out / "results.md", res["meta"])
+        fill_html(res["rows"], spec, out / "report.html", res["meta"])
+        print(f"rebuilt {out / 'report.html'}")
+        return
+    if not a.inputs:
+        ap.error("give at least one input file")
 
     cfg = tomllib.loads(Path(a.config).read_text())
     pick = {}

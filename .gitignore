@@ -11,3 +11,4 @@ python/runs/
 *.ivf
 anle/build/
 *.anne
+ancle/build-*/

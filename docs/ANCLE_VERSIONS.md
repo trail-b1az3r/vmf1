@@ -68,8 +68,24 @@ Money For Nothing, 48 kHz (resampled from the 192 kHz FLAC with SoX), ABR 128 kb
 | | 1.1 | 21.7 % | −9.5 | 18.6 | 20.5 | −12.4 |
 
 For comparison on 2:30–4:00 at 128 kbit/s: Opus 14.2 % (−10.9 dB NMR, 20.5 kHz top end), AAC
-16.1 %, MP3 22.2 %, Ogg 26.0 %. The full-song run at 96–320 kbit/s is in
-`results/codec_bench/`.
+16.1 %, MP3 22.2 %, Ogg 26.0 %.
+
+Whole song (8:26), with the real 1.0 and 1.1 builds from their tags, from
+`results/codec_bench/` (share of frames with audible-level noise / SNR):
+
+| kbit/s | ANCL 1.0 | ANCL 1.1 |
+|---:|---|---|
+| 96 | 67.3 % / 15.8 dB | 67.4 % / 16.1 dB |
+| 128 | 19.9 % / 18.7 dB | 13.0 % / 19.2 dB |
+| 192 | 4.0 % / 23.3 dB | 0.1 % / 24.8 dB |
+| 256 | 2.5 % / 25.7 dB | 0.0 % / 29.1 dB |
+| 320 | 1.5 % / 26.8 dB | 0.0 % / 32.5 dB |
+
+Top end: 1.0 stops at 17.2 kHz at every bitrate, 1.1 reaches 19.3–20.5 kHz. At 128 kbit/s the
+others score MP3 17.1 %, AAC 11.4 %, Ogg 30.7 %, Opus 15.8 %. Spatial: on a 7.1.4 mix at
+768 kbit/s ANCL 1.1 scores 8.5 % (Opus 10.5 %); on first-order ambisonics at 256 kbit/s 1.1 scores
+1.2 % against 12.1 % for 1.0 (as plain 4 channels), AAC 5.4 % and Opus 12.5 %. ANCL 1.0 and
+ANNE 1.0 cannot code 7.1.4 (8-channel limit).
 
 Limits: the settings were chosen on this one song with the benchmark's masking model, which uses
 the same kind of spreading function, so part of the gain may be agreement between two models

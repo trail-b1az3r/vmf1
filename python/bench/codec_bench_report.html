@@ -47,6 +47,8 @@ const METRICS=[["nmr_db","Noise-to-mask ratio (dB, lower is better)",true],["nmr
  ["snr_db","SNR (dB, higher is better)",false],["seg_snr_db","Segmental SNR, median (dB)",false],["max_err_dbfs","Largest sample error (dBFS, lower is better)",true],
  ["top_end_khz_median","Top end kept, median (kHz)",false],["snr_16_20k_db","SNR 16–20 kHz (dB)",false],["lsd_db","Log-spectral distance (dB, lower is better)",true],
  ["peaq_odg","PEAQ ODG (0 = no difference, −4 = very annoying)",false],["enc_x_realtime","Encode speed (× real time)",false],["dec_x_realtime","Decode speed (× real time)",false]];
+function niceTicks(a,b){const span=b-a,raw=span/6,p=Math.pow(10,Math.floor(Math.log10(raw)));const st=[1,2,5,10].map(k=>k*p).find(k=>k>=raw)||10*p;
+ const t=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)t.push(v);return t}
 function fmt(v,d=1){return v==null||Number.isNaN(v)?"–":(+v).toFixed(d)}
 const tip=document.getElementById("tip");
 function lineChart(cv,series,xl,yl,logx){const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
@@ -57,7 +59,7 @@ function lineChart(cv,series,xl,yl,logx){const dpr=devicePixelRatio||1,W=cv.clie
  const X=v=>P.l+(tx(v)-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b);
  g.strokeStyle="#2a313b";g.fillStyle="#9aa4b2";g.font="11px system-ui";g.lineWidth=1;
  for(let i=0;i<=5;i++){const v=y0+(y1-y0)*i/5,y=Y(v);g.beginPath();g.moveTo(P.l,y);g.lineTo(W-P.r,y);g.stroke();g.fillText(fmt(v,Math.abs(y1-y0)<5?2:1),6,y+4)}
- const xt=logx?[20,50,100,200,500,1000,2000,5000,10000,20000,50000].filter(v=>tx(v)>=x0&&tx(v)<=x1):[...new Set(pts.map(p=>p[0]))].sort((a,b)=>a-b);
+ const xt=logx?[20,50,100,200,500,1000,2000,5000,10000,20000,50000].filter(v=>tx(v)>=x0&&tx(v)<=x1):niceTicks(x0,x1);
  xt.forEach(v=>{const x=X(v);g.beginPath();g.moveTo(x,P.t);g.lineTo(x,H-P.b);g.stroke();g.fillText(logx?(v>=1000?v/1000+"k":v):Math.round(v),x-10,H-P.b+14)});
  g.fillText(xl,W/2-30,H-6);g.save();g.translate(12,H/2+40);g.rotate(-Math.PI/2);g.restore();
  series.forEach(s=>{const p=s.pts.filter(q=>q[1]!=null&&isFinite(q[1]));g.strokeStyle=s.color;g.fillStyle=s.color;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.beginPath();
