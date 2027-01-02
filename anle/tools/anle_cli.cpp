@@ -17,7 +17,7 @@ using namespace anle;
 
 static void usage() {
     fprintf(stderr,
-            "ANLE %d — Advanced Next Lossless Encoder\n\n"
+            "ANLE 1.1.0 — Advanced Next Lossless Encoder (format %d)\n\n"
             "usage:\n"
             "  anle encode IN.wav OUT.anne [options]\n"
             "      --level N      0 = lossless (default); 1..9 = nearly lossless: low bits under the\n"
@@ -36,7 +36,7 @@ static void usage() {
             "  anle tags IN.anne [--cover-out FILE]\n"
             "  anle tag IN.anne [--from SOURCE] [--clear] [--tag K=V] [--remove-tag K] [--cover F] [--no-cover]\n"
             "                     change tags in place (the audio is not touched)\n\n"
-            "IN.wav / OUT.wav may be '-' for stdin/stdout. Integer PCM WAV, 8/16/24/32-bit, 1..8 channels.\n"
+            "IN.wav / OUT.wav may be '-' for stdin/stdout. Integer PCM WAV, 8/16/24/32-bit, 1..16 channels.\n"
             "IN may also be any file FFmpeg reads (an H.264/x264 or H.265/x265 video, .m4a, .flac, ...):\n"
             "its first audio stream is decoded with FFmpeg (needs ffmpeg and ffprobe on PATH).\n",
             kVersion);
