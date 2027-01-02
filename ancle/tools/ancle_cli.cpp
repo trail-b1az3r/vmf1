@@ -34,6 +34,10 @@ static void usage() {
             "      --complexity N       0..10 (default 5)\n"
             "      --no-short           disable short blocks (transient handling)\n"
             "      --no-ms              disable mid/side stereo\n"
+            "      --hf-noise HZ        above the low-pass, keep each band's level as noise up to HZ\n"
+            "                           (default 20000); --no-hf-noise turns it off (v1.0 behaviour)\n"
+            "      --ambisonic          the input is ambisonic, ACN order, SN3D (4, 9 or 16 channels);\n"
+            "                           writes a v2 stream, which ANCLE 1.0 cannot play\n"
             "      --denoise N          noise reduction before coding, 1..10 (default off): lowers steady\n"
             "                           background noise for a smaller file, and changes the sound\n"
             "      --tag KEY=VALUE, --remove-tag KEY, --cover FILE, --no-cover, --no-tags\n"
@@ -53,7 +57,7 @@ static void usage() {
             "IN.wav may be '-' for stdin, e.g.  ffmpeg -i song.flac -f wav - | ancle encode - song.ancl\n"
             "IN may also be any file FFmpeg reads (an H.264/x264 or H.265/x265 video, .m4a, ...): its\n"
             "first audio stream is decoded with FFmpeg (needs ffmpeg on PATH).\n",
-            "0.1.0");
+            "1.1.0");
 }
 
 static const char* modeName(int m) { return m == EM_ACM ? "acm" : (m == EM_LM ? "lm" : "mix"); }
@@ -82,6 +86,9 @@ static int cmdEncode(int argc, char** argv) {
         else if (a == "--complexity") c.complexity = atoi(val());
         else if (a == "--no-short") c.allow_short = false;
         else if (a == "--no-ms") c.allow_ms = false;
+        else if (a == "--hf-noise") c.hf_noise_hz = (float)atof(val());
+        else if (a == "--no-hf-noise") c.hf_noise_hz = -1.f;
+        else if (a == "--ambisonic") c.ambisonic = true;
         else if (a == "--denoise") c.denoise = (float)atof(val());
         else if (tagcli::parse(a, i, argc, argv, topt)) continue;
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
@@ -281,7 +288,8 @@ static int cmdInfo(int argc, char** argv) {
     if (!r.open(argv[0], &err)) { fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     const auto& h = r.header();
     printf("ANCLE stream v%d\n", h.version);
-    printf("  sample rate     %u Hz\n  channels        %d (mask 0x%x)\n", h.sample_rate, h.channels, h.channel_mask);
+    printf("  sample rate     %u Hz\n  channels        %d (mask 0x%x)%s\n", h.sample_rate, h.channels, h.channel_mask,
+           (h.profile & kProfileAmbisonic) ? ", ambisonic (ACN, SN3D)" : "");
     printf("  frame size      %d, pre-skip %d\n", h.frame_size, h.pre_skip);
     printf("  total samples   %llu (%.3f s)\n", (unsigned long long)h.total_samples,
            (double)h.total_samples / h.sample_rate);

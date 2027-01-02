@@ -1,4 +1,4 @@
-# ANCLE bitstream, version 1
+# ANCLE bitstream, versions 1 and 2
 
 This document defines the ANCLE stream header, packets, the frame syntax inside packets and the
 standalone `.ancl` file. The normative reference is the C++ code: `ancle/src/syntax.h` holds the
@@ -12,10 +12,10 @@ All multi-byte integers are little-endian unless they are inside the range-coded
 | field | type | notes |
 |---|---|---|
 | magic | 4 bytes | `ANCL` |
-| version | u8 | 1 |
+| version | u8 | 1, or 2 for a stream that uses a v1.1 feature (see below) |
 | header_size | u16 | whole header including CRC |
 | sample_rate | u32 | 8000..384000 |
-| channels | u8 | 1..8 |
+| channels | u8 | 1..8 in version 1; 1..16 in version 2 |
 | channel_mask | u32 | WAVE_FORMAT_EXTENSIBLE speaker mask, 0 = default for the count |
 | frame_size | u16 | 1024 |
 | pre_skip | u16 | encoder delay: 1024 samples to drop at the start |
@@ -23,12 +23,32 @@ All multi-byte integers are little-endian unless they are inside the range-coded
 | entropy_mode | u8 | 0 ACM (adaptive context model), 1 LM (ANCLE-LM only), 2 MIX |
 | model_id | u8 length + chars | name of the token model, e.g. `ancle-lm-v1` |
 | model_hash | 16 bytes | first 16 bytes of SHA-256 of the `.anlm` model file |
-| profile | u8 | informational |
+| profile | u8 | bit 0 (version 2 only): ambisonic channels, ACN order, SN3D; other bits 0 |
 | bitrate_mode | u8 | 0 VBR, 1 ABR, 2 CBR (informational) |
 | nominal_bitrate | u32 | bit/s, 0 for VBR (informational) |
 | num_layers | u8 | 1..3, the most layers any packet carries |
 | keyframe_interval | u16 | frames between keyframes |
 | crc32 | u32 | CRC-32 of every header byte before it |
+
+### Version 2 (ANCLE 1.1)
+
+ANCLE 1.1 writes version 1 for every stream that ANCLE 1.0 can play, and version 2 only when the
+stream uses one of these, because a 1.0 decoder would misread it:
+
+* **More than 8 channels** (up to 16: 7.1.4, 9.1.6, 3rd-order ambisonics). Elements follow the
+  channel mask exactly as in version 1 (speaker pairs in mask order become channel pairs), so a
+  7.1.4 mask (FL FR FC LFE BL BR SL SR TFL TFR TBL TBR) gives FL/FR, FC, LFE, BL/BR, SL/SR,
+  TFL/TFR and TBL/TBR.
+* **Ambisonic channels** (profile bit 0): 4, 9 or 16 channels in ACN order with SN3D
+  normalisation (AmbiX). channel_mask is 0 and every channel is a single-channel element (no
+  pairs, no mid/side), because the components are not left/right speaker feeds.
+
+Nothing else differs: packets and frame syntax are the same as in version 1. ANCLE 1.0 stops on a
+version 2 stream with "unsupported ANCLE bitstream version" instead of playing it wrongly.
+
+What ANCLE 1.1 changes inside version 1 streams is encoder-side only (see `ANCLE_VERSIONS.md`):
+for example, it sends noise bands (the existing band type 1) above the coded bandwidth, which every
+1.0 decoder already plays.
 
 A decoder for entropy modes 1 and 2 must have the token model whose SHA-256 prefix equals
 `model_hash`. It looks in the path the application gives, `$ANCLE_MODEL_PATH`,

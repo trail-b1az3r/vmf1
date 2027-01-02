@@ -24,7 +24,8 @@ constexpr int kMaxLayers = 3;       // base + 2 enhancement layers
 constexpr int kNumFeatures = 12;
 constexpr int kSfOffset = 160;      // step = 2^((sf - 160) / 4)
 constexpr int kSfDeltaMax = 30;     // scale factor deltas are coded in [-30, 30]
-constexpr int kMaxChannels = 8;
+constexpr int kMaxChannels = 16;   // v1.1: up to 16 (7.1.4, 9.1.6, 3rd-order ambisonics); > 8 needs bitstream v2
+constexpr uint8_t kProfileAmbisonic = 0x01;  // header profile bit: channels are ambisonic (ACN, SN3D), v2 only
 constexpr double kInbandNoiseStartHz = 2500.0;  // in-band noise filling applies above this
 
 enum WinSeq : uint8_t { WIN_LONG = 0, WIN_START = 1, WIN_SHORT = 2, WIN_STOP = 3 };
@@ -113,11 +114,14 @@ int numAcmContexts();
 struct ElementMap {
     std::vector<std::vector<int>> elems;  // channel indices
     std::vector<bool> lfe;
-    static ElementMap make(int channels, uint32_t mask);
+    // Ambisonic streams code every channel on its own (no pairs, no mid/side).
+    static ElementMap make(int channels, uint32_t mask, bool ambisonic = false);
 };
 
 // Stream header (codec configuration).
 struct StreamHeader {
+    // 1 = every stream v1.0 can play; 2 = uses a v1.1 feature that v1.0 decoders would misread
+    // (more than 8 channels, or ambisonic channels). The encoder picks the lowest that fits.
     uint8_t version = 1;
     uint32_t sample_rate = 48000;
     uint8_t channels = 2;

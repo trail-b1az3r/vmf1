@@ -65,6 +65,8 @@ to install yourself.
 * `docs/BUILDING.md` — dependencies, build and usage commands
 * `docs/TRAINING.md` — training, evaluating and exporting ANCLE-LM
 * `docs/BENCHMARKS.md` — measured quality, size, speed and robustness, and how to rerun them
+* `docs/CODEC_BENCH.md` — the codec benchmark: every ANCL and ANNE version against FLAC, ALAC, MP3, AAC, M4A, Ogg and Opus, with spatial tests
+* `docs/ANCLE_VERSIONS.md` — what changed in each ANCL/ANNE version, with measurements
 * `ffmpeg/README.md` — building and using the FFmpeg fork
 * `amplitude/README.md` — the Amplitude plugin
 

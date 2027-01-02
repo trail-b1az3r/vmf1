@@ -18,7 +18,7 @@
 
 namespace anle {
 
-constexpr int kMaxChannels = 8;
+constexpr int kMaxChannels = 16;  // v1.1: up to 16 channels (7.1.4, 9.1.6, 3rd-order ambisonics)
 constexpr int kMaxOrder = 32;
 constexpr int kVersion = 1;
 

@@ -205,8 +205,11 @@ installed); hardware AV2 is wired up but no hardware or FFmpeg encoder exists to
 
 Input: 8/16/24/32-bit PCM and 32/64-bit float WAV, anything else through ffmpeg. Sample rates
 8–384 kHz (the band layout is defined in bins; the psychoacoustic model uses the actual rate).
-1–8 channels: channel pairs are coded jointly, centre and LFE singly (LFE limited to 160 Hz),
-following the WAVE_FORMAT_EXTENSIBLE channel mask. Output: float internally, 16/24-bit PCM or
+1–8 channels (1–16 from ANCLE 1.1, for 7.1.4, 9.1.6 and ambisonics): channel pairs are coded
+jointly, centre and LFE singly (LFE limited to 160 Hz), following the WAVE_FORMAT_EXTENSIBLE
+channel mask. Ambisonic input (`--ambisonic`, ACN/SN3D, 4, 9 or 16 channels) codes every channel
+singly. Streams with more than 8 channels or ambisonics use bitstream version 2, which ANCLE 1.0
+refuses; see `ANCLE_BITSTREAM.md` and `ANCLE_VERSIONS.md`. Output: float internally, 16/24-bit PCM or
 32-bit float WAV from the CLI.
 
 ## 5. Status and honest limits

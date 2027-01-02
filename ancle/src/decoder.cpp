@@ -67,7 +67,7 @@ std::shared_ptr<const TokenModel> findTokenModel(const std::array<uint8_t, 16>& 
 }
 
 Decoder::Decoder(const StreamHeader& h, const std::string& modelPath) : hdr_(h) {
-    map_ = ElementMap::make(h.channels, h.channel_mask);
+    map_ = ElementMap::make(h.channels, h.channel_mask, (h.profile & kProfileAmbisonic) != 0);
     if (h.entropy_mode != EM_ACM) {
         std::string searched;
         lm_ = findTokenModel(h.model_hash, modelPath, &searched);

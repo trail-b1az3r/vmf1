@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#0f1216;--panel:#171b21;--line:#2a313b;--text:#e6e9ee;--mut:#9aa4b2;--acc:#ff8a3d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif}
+header{padding:20px 28px;border-bottom:1px solid var(--line)}h1{margin:0 0 4px;font-size:22px}
+.meta{color:var(--mut);font-size:12.5px}main{padding:16px 28px;max-width:1400px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}nav button{background:var(--panel);color:var(--text);border:1px solid var(--line);
+border-radius:6px;padding:5px 12px;cursor:pointer}nav button.on{border-color:var(--acc);color:var(--acc)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:12px 0 6px;color:var(--mut);font-weight:600}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;color:var(--mut);font-size:12.5px}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+canvas{width:100%;height:340px;display:block;background:#0c0f13;border-radius:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:14px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;cursor:pointer}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:6px}.legend span{display:inline-flex;gap:5px;align-items:center}
+.legend i{width:14px;height:3px;display:inline-block;border-radius:2px}.note{color:var(--mut);font-size:12.5px;margin:6px 0 0}
+.bad{color:#ff6b6b}.good{color:#5fd08a}.tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line);
+padding:4px 8px;border-radius:5px;font-size:12px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header><h1>__TITLE__</h1><div class="meta" id="meta"></div></header>
+<main>
+<nav id="files"></nav>
+<div id="body"></div>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+const D = /*__DATA__*/null;
+const COLORS = {flac:"#8fb3ff",alac:"#b48cff",anne:"#5fd08a",mp3:"#ffd166",aac:"#ef476f",m4a:"#f78c6b",ogg:"#06d6a0",opus:"#4cc9f0",ancl:"#ff8a3d"};
+const ANCL_SHADES = ["#ffb27a","#ff8a3d","#ff5a1f","#e03a00","#ffd0a8"];
+function colorOf(label){const [c,v]=label.split(" ");if(c==="ancl"||c==="anne"){const vs=[...new Set(D.rows.filter(r=>r.codec===c).map(r=>r.version))];
+ const i=vs.indexOf(v);return c==="ancl"?ANCL_SHADES[i%ANCL_SHADES.length]:["#5fd08a","#2fa86a","#a6f0c2"][i%3];}return COLORS[c]||"#ccc";}
+const m=D.meta;document.getElementById("meta").textContent=`${m.when} · ${m.host} · commit ${m.commit||"?"} · lossy codecs compared at ${m.lossy_rate} Hz · ${m.ffmpeg}${m.peaq?" · PEAQ on":" · PEAQ not installed"}`;
+const files=[...new Set(D.rows.map(r=>r.file))];let cur=files[0];
+const nav=document.getElementById("files");
+files.forEach(f=>{const b=document.createElement("button");b.textContent=f;b.onclick=()=>{cur=f;draw()};nav.appendChild(b)});
+const METRICS=[["nmr_db","Noise-to-mask ratio (dB, lower is better)",true],["nmr_disturbed_pct","Frames with audible-level noise (% , lower is better)",true],
+ ["snr_db","SNR (dB, higher is better)",false],["seg_snr_db","Segmental SNR, median (dB)",false],["max_err_dbfs","Largest sample error (dBFS, lower is better)",true],
+ ["top_end_khz_median","Top end kept, median (kHz)",false],["snr_16_20k_db","SNR 16–20 kHz (dB)",false],["lsd_db","Log-spectral distance (dB, lower is better)",true],
+ ["peaq_odg","PEAQ ODG (0 = no difference, −4 = very annoying)",false],["enc_x_realtime","Encode speed (× real time)",false],["dec_x_realtime","Decode speed (× real time)",false]];
+function fmt(v,d=1){return v==null||Number.isNaN(v)?"–":(+v).toFixed(d)}
+const tip=document.getElementById("tip");
+function lineChart(cv,series,xl,yl,logx){const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+ const g=cv.getContext("2d");g.scale(dpr,dpr);const P={l:56,r:14,t:12,b:36};const pts=series.flatMap(s=>s.pts).filter(p=>p[1]!=null&&isFinite(p[1]));
+ if(!pts.length){g.fillStyle="#9aa4b2";g.fillText("no data",W/2-20,H/2);return}
+ const tx=v=>logx?Math.log10(v):v;let x0=Math.min(...pts.map(p=>tx(p[0]))),x1=Math.max(...pts.map(p=>tx(p[0])));let y0=Math.min(...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));
+ if(x1===x0){x0-=.5;x1+=.5}if(y1===y0){y0-=1;y1+=1}const py=(y1-y0)*.08;y0-=py;y1+=py;
+ const X=v=>P.l+(tx(v)-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b);
+ g.strokeStyle="#2a313b";g.fillStyle="#9aa4b2";g.font="11px system-ui";g.lineWidth=1;
+ for(let i=0;i<=5;i++){const v=y0+(y1-y0)*i/5,y=Y(v);g.beginPath();g.moveTo(P.l,y);g.lineTo(W-P.r,y);g.stroke();g.fillText(fmt(v,Math.abs(y1-y0)<5?2:1),6,y+4)}
+ const xt=logx?[20,50,100,200,500,1000,2000,5000,10000,20000,50000].filter(v=>tx(v)>=x0&&tx(v)<=x1):[...new Set(pts.map(p=>p[0]))].sort((a,b)=>a-b);
+ xt.forEach(v=>{const x=X(v);g.beginPath();g.moveTo(x,P.t);g.lineTo(x,H-P.b);g.stroke();g.fillText(logx?(v>=1000?v/1000+"k":v):Math.round(v),x-10,H-P.b+14)});
+ g.fillText(xl,W/2-30,H-6);g.save();g.translate(12,H/2+40);g.rotate(-Math.PI/2);g.restore();
+ series.forEach(s=>{const p=s.pts.filter(q=>q[1]!=null&&isFinite(q[1]));g.strokeStyle=s.color;g.fillStyle=s.color;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.beginPath();
+  p.forEach((q,i)=>{i?g.lineTo(X(q[0]),Y(q[1])):g.moveTo(X(q[0]),Y(q[1]))});g.stroke();g.setLineDash([]);if(!s.noDots)p.forEach(q=>{g.beginPath();g.arc(X(q[0]),Y(q[1]),3,0,7);g.fill()})});
+ cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=1e9;
+  series.forEach(s=>s.pts.forEach(q=>{if(q[1]==null)return;const d=Math.hypot(X(q[0])-mx,Y(q[1])-my);if(d<bd){bd=d;best=[s,q]}}));
+  if(best&&bd<24){tip.style.display="block";tip.style.left=e.clientX+12+"px";tip.style.top=e.clientY+12+"px";
+   tip.textContent=`${best[0].name}: ${fmt(best[1][1],2)} ${yl} at ${logx?Math.round(best[1][0])+" Hz":fmt(best[1][0],0)+" kbit/s"}`}else tip.style.display="none"};
+ cv.onmouseleave=()=>tip.style.display="none"}
+function legend(series){return `<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`}
+function draw(){[...nav.children].forEach(b=>b.classList.toggle("on",b.textContent===cur));
+ const rows=D.rows.filter(r=>r.file===cur),body=document.getElementById("body");
+ const lossy=rows.filter(r=>!r.lossless&&r.snr_db!=null),lossless=rows.filter(r=>r.lossless),skipped=rows.filter(r=>r.skipped||r.error);
+ const labels=[...new Set(lossy.map(r=>r.label))];
+ let h=`<section><h2>${cur}</h2><div class="note">${rows[0].channels} channels${rows[0].layout?" ("+rows[0].layout+")":""}. Lossy runs are compared with the source resampled to ${m.lossy_rate} Hz, after lining each one up.</div></section>`;
+ if(lossy.length){h+=`<section><h2>Quality against bitrate</h2><div class="bar">Metric <select id="met">${METRICS.map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select>
+  <select id="met2">${METRICS.map(([k,t],i)=>`<option value="${k}" ${i===2?"selected":""}>${t}</option>`).join("")}</select></div>
+  <div class="grid"><div><canvas id="c1"></canvas></div><div><canvas id="c2"></canvas></div></div><div id="lg"></div>
+  <p class="note">Each point is one encode at the size it actually came out, so points sit at real bitrates. NMR and "frames with audible-level noise" come from an independent masking model (not ANCL's own); they estimate audibility and are not listening tests.</p></section>`;
+  h+=`<section><h2>Spectrum and error</h2><div class="bar">Run <select id="run">${Object.keys((D.spectra[cur]||{}).runs||{}).map(k=>`<option>${k}</option>`).join("")}</select>
+  <label><input type="checkbox" id="cmp"> compare every codec at this bitrate</label></div><canvas id="c3"></canvas><div id="lg3"></div>
+  <p class="note">Song-average spectrum of the original, the decoded run and its error (decoded minus original). Where the error line reaches the original line, nothing of the original is left at that frequency.</p></section>`;
+  h+=`<section><h2>Lossy results</h2><div style="overflow:auto"><table id="tl"><thead><tr><th>codec</th><th>target</th><th>kbit/s</th><th>NMR dB</th><th>audible-level %</th><th>SNR dB</th><th>seg SNR</th><th>max err dBFS</th><th>99.9% err</th><th>top end kHz</th><th>16–20k SNR</th><th>LSD</th><th>PEAQ</th><th>delay</th><th>length Δ</th><th>enc ×RT</th><th>dec ×RT</th></tr></thead><tbody>
+  ${lossy.sort((a,b)=>a.target_kbps-b.target_kbps||a.label.localeCompare(b.label)).map(r=>`<tr><td style="color:${colorOf(r.label)}">${r.label}</td><td>${r.target_kbps}</td><td>${fmt(r.kbps)}</td><td>${fmt(r.nmr_db)}</td><td>${fmt(r.nmr_disturbed_pct)}</td><td>${fmt(r.snr_db)}</td><td>${fmt(r.seg_snr_db)}</td><td>${fmt(r.max_err_dbfs)}</td><td>${fmt(r.p999_err_dbfs)}</td><td>${fmt(r.top_end_khz_median)}</td><td>${fmt(r.snr_16_20k_db)}</td><td>${fmt(r.lsd_db,2)}</td><td>${fmt(r.peaq_odg,2)}</td><td>${r.delay_samples}</td><td class="${r.length_change_samples?"bad":""}">${r.length_change_samples}</td><td>${fmt(r.enc_x_realtime,0)}</td><td>${fmt(r.dec_x_realtime,0)}</td></tr>`).join("")}</tbody></table></div></section>`}
+ if(lossless.length)h+=`<section><h2>Lossless results</h2><table><thead><tr><th>codec</th><th>kbit/s</th><th>% of PCM</th><th>bit-exact</th><th>enc ×RT</th><th>dec ×RT</th></tr></thead><tbody>
+  ${lossless.filter(r=>r.bytes).map(r=>`<tr><td style="color:${colorOf(r.label)}">${r.label}</td><td>${fmt(r.kbps,0)}</td><td>${fmt(r.ratio_pct)}</td><td class="${r.bit_exact?"good":"bad"}">${r.bit_exact?"yes":"no"}</td><td>${fmt(r.enc_x_realtime,0)}</td><td>${fmt(r.dec_x_realtime,0)}</td></tr>`).join("")}</tbody></table></section>`;
+ if(skipped.length)h+=`<section><h2>Not run</h2>${skipped.map(r=>`<div class="note">${r.label} ${r.target_kbps||""}: ${r.skipped||r.error}</div>`).join("")}</section>`;
+ body.innerHTML=h;if(!lossy.length)return;
+ const series=k=>labels.map(l=>({name:l,color:colorOf(l),dash:l.startsWith("ancl")?[]:[5,3],pts:lossy.filter(r=>r.label===l).sort((a,b)=>a.kbps-b.kbps).map(r=>[r.kbps,r[k]])}));
+ const upd=()=>{const a=document.getElementById("met").value,b=document.getElementById("met2").value;lineChart(document.getElementById("c1"),series(a),"kbit/s","",false);
+  lineChart(document.getElementById("c2"),series(b),"kbit/s","",false);document.getElementById("lg").innerHTML=legend(series(a))};
+ document.getElementById("met").onchange=upd;document.getElementById("met2").onchange=upd;upd();
+ const sp=D.spectra[cur];const upd3=()=>{if(!sp)return;const k=document.getElementById("run").value;const all=document.getElementById("cmp").checked;let s=[{name:"original",color:"#e6e9ee",pts:sp.f.map((f,i)=>[f,sp.original[i]]),noDots:true,w:2}];
+  if(all){const kb=k.split(" ").pop();Object.keys(sp.runs).filter(n=>n.endsWith(" "+kb)).forEach(n=>s.push({name:n+" error",color:colorOf(n),noDots:true,w:1.5,pts:sp.f.map((f,i)=>[f,sp.runs[n].err[i]])}))}
+  else{s.push({name:k,color:colorOf(k),noDots:true,pts:sp.f.map((f,i)=>[f,sp.runs[k].dec[i]])});s.push({name:k+" error",color:"#ff6b6b",noDots:true,dash:[4,3],pts:sp.f.map((f,i)=>[f,sp.runs[k].err[i]])})}
+  lineChart(document.getElementById("c3"),s,"Hz","dB",true);document.getElementById("lg3").innerHTML=legend(s)};
+ document.getElementById("run").onchange=upd3;document.getElementById("cmp").onchange=upd3;upd3()}
+draw();addEventListener("resize",draw);
+</script>
+</body>
+</html>

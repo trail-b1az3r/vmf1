@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 #define ANCLE_FRAME_SIZE 1024
-#define ANCLE_VERSION_STRING "0.1.0"
+#define ANCLE_VERSION_STRING "1.1.0"
 
 enum { ANCLE_VBR = 0, ANCLE_ABR = 1, ANCLE_CBR = 2 };
 enum { ANCLE_ENTROPY_ACM = 0, ANCLE_ENTROPY_LM = 1, ANCLE_ENTROPY_MIX = 2 };

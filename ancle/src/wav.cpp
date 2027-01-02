@@ -64,7 +64,7 @@ bool WavReader::open(FILE* f, bool own, std::string* err) {
                 mask_ = rd32(&body[20]);
                 tag_ = rd16(&body[24]);
             }
-            if (ch_ < 1 || ch_ > 8) return fail("unsupported channel count (1..8)");
+            if (ch_ < 1 || ch_ > 16) return fail("unsupported channel count (1..16)");
             if (!(tag_ == 1 || tag_ == 3)) return fail("unsupported WAV encoding (PCM or IEEE float only)");
             bps_ = bits / 8;
             if (bps_ < 1 || (tag_ == 1 && bps_ > 4) || (tag_ == 3 && bps_ != 4 && bps_ != 8))

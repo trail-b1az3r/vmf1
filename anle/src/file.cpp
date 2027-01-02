@@ -61,7 +61,7 @@ bool WavIn::open(FILE* f, bool own, PcmInfo& info, std::string* err) {
             }
             if (tag == 3) return fail("floating-point WAV is not supported by ANLE (it codes integer PCM); convert to 24-bit");
             if (tag != 1) return fail("unsupported WAV encoding (integer PCM only)");
-            if (info.channels < 1 || info.channels > kMaxChannels) return fail("unsupported channel count (1..8)");
+            if (info.channels < 1 || info.channels > kMaxChannels) return fail("unsupported channel count (1..16)");
             if (info.bits != 8 && info.bits != 16 && info.bits != 24 && info.bits != 32) return fail("unsupported bit depth");
             ch_ = info.channels;
             bps_ = info.bits / 8;

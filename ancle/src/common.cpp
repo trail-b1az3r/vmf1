@@ -56,8 +56,12 @@ void ChannelState::reset() {
 // Channel masks follow WAVE_FORMAT_EXTENSIBLE bit order.
 static constexpr uint32_t kSpkFL = 0x1, kSpkFR = 0x2, kSpkFC = 0x4, kSpkLFE = 0x8;
 
-ElementMap ElementMap::make(int channels, uint32_t mask) {
+ElementMap ElementMap::make(int channels, uint32_t mask, bool ambisonic) {
     ElementMap m;
+    if (ambisonic) {
+        for (int c = 0; c < channels; c++) { m.elems.push_back({c}); m.lfe.push_back(false); }
+        return m;
+    }
     if (mask == 0) {
         static const uint32_t defaults[9] = {0, 0x4, 0x3, 0x7, 0x33, 0x37, 0x3F, 0x13F, 0x63F};
         mask = channels <= 8 ? defaults[channels] : 0;
@@ -209,7 +213,7 @@ bool StreamHeader::parse(const uint8_t* p, size_t n, StreamHeader& h, size_t* us
     r.i = 4;
     h.version = (uint8_t)r.u8();
     size_t size = r.u16();
-    if (h.version != 1) return fail("unsupported ANCLE bitstream version");
+    if (h.version != 1 && h.version != 2) return fail("unsupported ANCLE bitstream version");
     if (size < 11 || size > n) return fail("truncated ANCLE header");
     uint32_t crc = (uint32_t)p[size - 4] | (uint32_t)p[size - 3] << 8 | (uint32_t)p[size - 2] << 16 |
                    (uint32_t)p[size - 1] << 24;
@@ -233,6 +237,8 @@ bool StreamHeader::parse(const uint8_t* p, size_t n, StreamHeader& h, size_t* us
     h.keyframe_interval = (uint16_t)r.u16();
     if (!r.ok) return fail("truncated ANCLE header fields");
     if (h.channels < 1 || h.channels > kMaxChannels) return fail("unsupported channel count");
+    if (h.version == 1 && h.channels > 8) return fail("more than 8 channels needs bitstream v2");
+    if (h.version == 1) h.profile &= (uint8_t)~kProfileAmbisonic;  // informational in v1
     if (h.sample_rate < 8000 || h.sample_rate > 384000) return fail("unsupported sample rate");
     if (h.frame_size != kFrame) return fail("unsupported frame size");
     if (h.num_layers < 1 || h.num_layers > kMaxLayers) return fail("bad layer count");

@@ -30,9 +30,18 @@ static double tune(const char* n, double d) {
 
 static double bark(double f) { return 13.0 * std::atan(0.00076 * f) + 3.5 * std::atan((f / 7500.0) * (f / 7500.0)); }
 
-static double athDb(double f) {
+static double terhardtDb(double f) {
     f = std::max(f, 20.0) / 1000.0;
-    double a = 3.64 * std::pow(f, -0.8) - 6.5 * std::exp(-0.6 * (f - 3.3) * (f - 3.3)) + 1e-3 * f * f * f * f;
+    return 3.64 * std::pow(f, -0.8) - 6.5 * std::exp(-0.6 * (f - 3.3) * (f - 3.3)) + 1e-3 * f * f * f * f;
+}
+
+static double athDb(double f) {
+    double a = terhardtDb(f);
+    // v1.1: Terhardt's formula climbs by about 18 dB per kHz above 16 kHz and, with full scale at
+    // 96 dB SPL, put everything above about 17 kHz under the threshold of hearing, so v1.0 dropped
+    // the top octave's last part whatever the bitrate. Above the knee the rise is limited.
+    static const double knee = tune("ANCLE_ATHK", 14000.0), slope = tune("ANCLE_ATHS", 6.0);
+    if (slope > 0 && f > knee) a = std::min(a, terhardtDb(knee) + slope * (f - knee) / 1000.0);
     return std::min(a, 96.0);
 }
 
@@ -64,7 +73,14 @@ Encoder::Encoder(const EncoderConfig& cfg) : cfg_(cfg) {
     cfg_.layers = std::max(1, std::min(kMaxLayers, cfg_.layers));
     if (cfg_.keyframe_interval < 1) cfg_.keyframe_interval = 1;
     if (cfg_.keyframe_interval > 65535) cfg_.keyframe_interval = 65535;
-    map_ = ElementMap::make(cfg_.channels, cfg_.channel_mask);
+    if (cfg_.ambisonic) {
+        int order = (int)std::lround(std::sqrt((double)cfg_.channels)) - 1;
+        if ((order + 1) * (order + 1) != cfg_.channels)
+            throw std::invalid_argument("ambisonic input needs 4, 9 or 16 channels (1st, 2nd or 3rd order)");
+        cfg_.profile |= kProfileAmbisonic;
+        cfg_.channel_mask = 0;
+    }
+    map_ = ElementMap::make(cfg_.channels, cfg_.channel_mask, cfg_.ambisonic);
     if (cfg_.entropy_mode != EM_ACM) {
         if (!cfg_.model_path.empty()) {
             auto m = std::make_shared<TokenModel>();
@@ -86,6 +102,7 @@ Encoder::Encoder(const EncoderConfig& cfg) : cfg_(cfg) {
     hdr_.entropy_mode = (uint8_t)cfg_.entropy_mode;
     if (lm_) { hdr_.model_id = lm_->name(); hdr_.model_hash = lm_->hash(); }
     hdr_.profile = (uint8_t)cfg_.profile;
+    hdr_.version = (cfg_.channels > 8 || cfg_.ambisonic) ? 2 : 1;
     hdr_.bitrate_mode = (uint8_t)cfg_.bitrate_mode;
     hdr_.nominal_bitrate = cfg_.bitrate;
     hdr_.num_layers = (uint8_t)cfg_.layers;
@@ -109,6 +126,15 @@ Encoder::Encoder(const EncoderConfig& cfg) : cfg_(cfg) {
     };
     maxBandLong_ = bandsBelow(longBands(), kFrame);
     maxBandShort_ = bandsBelow(shortBands(), kShortLen);
+    {
+        float top = cfg_.hf_noise_hz == 0.f ? (float)tune("ANCLE_HFTOP", 20000.0) : cfg_.hf_noise_hz;
+        top = std::min<float>(top, cfg_.sample_rate * 0.5f);
+        float saved = lp;
+        lp = top;
+        hfBandLong_ = top > saved ? std::max(maxBandLong_, bandsBelow(longBands(), kFrame)) : maxBandLong_;
+        hfBandShort_ = top > saved ? std::max(maxBandShort_, bandsBelow(shortBands(), kShortLen)) : maxBandShort_;
+        lp = saved;
+    }
     if (cfg_.bitrate_mode == 0) {
         offset_db_ = qualityToOffset(cfg_.quality);
     } else {
@@ -195,7 +221,8 @@ bool Encoder::transientAt(int ch, int64_t t) {
         double prev = 0;
         for (int64_t j = i - 8; j < i; j++) prev += e[(size_t)j];
         prev /= 8.0;
-        if (e[(size_t)i] > 1e-5 * 128 && e[(size_t)i] > 12.0 * (prev + 1e-9)) return true;
+        static const double ratio = tune("ANCLE_TR", 12.0);
+        if (e[(size_t)i] > 1e-5 * 128 && e[(size_t)i] > ratio * (prev + 1e-9)) return true;
     }
     return false;
 }
@@ -250,14 +277,17 @@ void Encoder::psy(int ch, int win, ChanAnalysis& a) {
             a.energy[j][b] = s;
             double am = s / w + 1e-12;
             double sfm = 10.0 * (slog / w - std::log10(am));  // dB, <= 0
-            static const double ta = tune("ANCLE_TA", 4.0), tb = tune("ANCLE_TB", 20.0);
+            static const double ta = tune("ANCLE_TA", 4.0), tb = tune("ANCLE_TB", 30.0);  // v1.1: 30 (v1.0: 20)
             ton[b] = std::min(1.0, std::max(0.0, (sfm + ta) / -tb));
         }
         for (int b = 0; b < bl.nbands; b++) {
             double spread = 0;
             for (int m = 0; m < bl.nbands; m++) {
                 double d = z[b] - z[m];
-                static const double su = tune("ANCLE_SU", 12.0), sd = tune("ANCLE_SD", 27.0);
+                // v1.1: upward spreading 7 dB/Bark (v1.0: 12). Masking spreads further upward at
+                // music levels (PEAQ's level-dependent slope is about 8 dB/Bark at 80 dB SPL);
+                // 12 asked for too little noise above loud bands and starved other bands of bits.
+                static const double su = tune("ANCLE_SU", 7.0), sd = tune("ANCLE_SD", 27.0);
                 double db = d >= 0 ? -su * d : sd * d;
                 if (db < -60) continue;
                 spread += E[m] * std::pow(10.0, db / 10.0);
@@ -300,7 +330,7 @@ static int quantizeBand(const float* x, int n, int sf, int16_t* q, double* noise
 }
 
 void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, double offsetDb, int maxBand,
-                              bool lfe) {
+                              int noiseBand, bool lfe) {
     const bool isShort = win == WIN_SHORT;
     const BandLayout& bl = isShort ? shortBands() : longBands();
     const int nwin = isShort ? kNumShort : 1;
@@ -308,10 +338,16 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
     const double fs = cfg_.sample_rate;
     const double g = std::pow(10.0, offsetDb / 10.0);
     int mb = maxBand;
+    int nbMax = std::max(maxBand, noiseBand);  // bands [mb, nbMax) carry only a noise level
     if (lfe) {
         mb = 0;
         for (int b = 0; b < bl.nbands; b++) if (bl.edges[b] * fs / (2.0 * nbins) < 160.0) mb = b + 1;
+        nbMax = mb;
     }
+    static const double hfg = tune("ANCLE_HFG", 0.8);
+    // A noise band costs a few bits, so the top end is kept down to 30 dB under the (already
+    // conservative) threshold of hearing there.
+    static const double hfAth = std::pow(10.0, -tune("ANCLE_HFATH", 30.0) / 10.0);
     cf.win = (uint8_t)win;
     cf.nf_inband = 0;
     int iters = 2 + cfg_.complexity;
@@ -324,8 +360,19 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
             int lo = bl.edges[b], hi = bl.edges[b + 1], w = hi - lo;
             for (int k = lo; k < hi; k++) qw[k] = 0;
             cf.band_type[j][b] = BT_ZERO;
-            if (b >= mb) continue;
+            if (b >= nbMax) continue;
             double E = a.energy[j][b];
+            if (b >= mb) {
+                // Above the coded bandwidth (v1.1): keep the band's level as a noise band when
+                // it is above the threshold of hearing, instead of cutting the top end off.
+                if (E > a.ath[b] * hfAth && E > 1e-12) {
+                    double rms = std::sqrt(E / w) * hfg;
+                    int nf = (int)std::lround(4.0 * std::log2(rms)) + kSfOffset;
+                    cf.band_type[j][b] = BT_NOISE;
+                    cf.sf[j][b] = (int16_t)std::max(0, std::min(255, nf));
+                }
+                continue;
+            }
             double N = std::max(a.thr[j][b], a.ath[b]) * g;
             double fcHz = 0.5 * (lo + hi) * fs / (2.0 * nbins);
             if (E <= N || E < 1e-14) {
@@ -380,7 +427,7 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
         }
     }
     (void)lastCoded;
-    cf.max_band = mb;
+    cf.max_band = nbMax;
     cf.global_gain = firstSf < 0 ? 100 : firstSf;
     // In-band noise filling level: RMS (in units of the band step) of the coefficients that
     // quantized to zero inside coded bands above the noise-fill start frequency.
@@ -408,7 +455,7 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
         const float* x = a.coef + (isShort ? j * kShortLen : 0);
         int16_t* qw = cf.q + (isShort ? j * kShortLen : 0);
         int pred = cf.global_gain, predN = cf.global_gain - 8;
-        for (int b = 0; b < mb; b++) {
+        for (int b = 0; b < nbMax; b++) {
             int lo = bl.edges[b], hi = bl.edges[b + 1];
             if (cf.band_type[j][b] == BT_CODED) {
                 int sf = cf.sf[j][b];
@@ -653,8 +700,9 @@ void Encoder::encodeFrame(bool last) {
     auto quantizeAll = [&](double off) {
         for (size_t e = 0; e < ef.size(); e++) {
             int mb = ef[e].win == WIN_SHORT ? maxBandShort_ : maxBandLong_;
+            int nb = ef[e].win == WIN_SHORT ? hfBandShort_ : hfBandLong_;
             for (size_t i = 0; i < map_.elems[e].size(); i++) {
-                quantizeChannel(ef[e].ch[i], an[e][i], ef[e].win, off, mb, map_.lfe[e]);
+                quantizeChannel(ef[e].ch[i], an[e][i], ef[e].win, off, mb, nb, map_.lfe[e]);
                 if (cfg_.layers > 1) computeRefinement(ef[e].ch[i], an[e][i], cfg_.layers);
             }
         }

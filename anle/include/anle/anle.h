@@ -25,7 +25,7 @@ extern "C" {
 #define ANLE_API
 #endif
 
-#define ANLE_VERSION_STRING "0.1.0"
+#define ANLE_VERSION_STRING "1.1.0"
 #define ANLE_HEADER_SIZE 51
 #define ANLE_MAX_CHANNELS 8
 

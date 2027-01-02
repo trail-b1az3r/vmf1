@@ -22,8 +22,12 @@ struct EncoderConfig {
     int keyframe_interval = 48;
     int complexity = 5;        // 0..10
     float lowpass_hz = 0.f;    // 0 = automatic
+    // v1.1: above the low-pass, send each band's level (the decoder fills it with noise) up to
+    // this frequency, so the top end does not just stop. 0 = automatic (20 kHz), < 0 = off.
+    float hf_noise_hz = 0.f;
     bool allow_short = true;
     bool allow_ms = true;
+    bool ambisonic = false;    // v1.1: input is ambisonic (ACN order, SN3D); writes a v2 stream
     int profile = 0;
     // Optional noise reduction before coding, 0 = off (default), 1..10 = stronger. It lowers
     // steady background noise (hiss, hum, room tone) in noise-like bands, which saves bits.
@@ -72,7 +76,7 @@ private:
     void psy(int ch, int win, ChanAnalysis& a);
     void denoise(int ch, int win, ChanAnalysis& a);
     void quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, double offsetDb, int maxBand,
-                         bool lfe);
+                         int noiseBand, bool lfe);
     void computeRefinement(ChannelFrame& cf, const ChanAnalysis& a, int layers);
     std::vector<uint8_t> codeFrame(std::vector<ElementFrame>& ef, std::vector<ElementState>& st, int layers,
                                    std::vector<std::vector<uint8_t>>& layerOut);
@@ -98,6 +102,8 @@ private:
     float offset_db_ = 0.f;
     double reservoir_ = 0;
     int maxBandLong_ = 0, maxBandShort_ = 0;
+    // v1.1: bands above the low-pass up to these are sent as noise bands (level only).
+    int hfBandLong_ = 0, hfBandShort_ = 0;
     std::string warning_;
     // Noise reduction state per channel: recent smoothed band levels (for the minimum-statistics
     // noise floor) and the current band gains.

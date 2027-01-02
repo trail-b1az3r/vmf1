@@ -1,0 +1,32 @@
+# Codec versions that python/bench/codec_bench.py builds and compares.
+#
+# To add an ANCL or ANNE version, add one line under its table. Each entry needs one of:
+#   ref  = a git tag, branch or commit of this repository, built into ~/.cache/vmf1-bench/builds
+#          ("worktree" builds the files on disk now, uncommitted changes included)
+#   bin  = a ready-built `ancle` or `anle` binary
+# and may add
+#   args = extra encode options, e.g. ["--entropy", "acm"] or ["--level", "9"]
+#
+# Versions are benchmarked in the order listed. `--versions ancl=1.0,dev` picks some of them.
+
+[ancl]
+"1.0" = { ref = "v1.0" }
+"1.1" = { ref = "v1.1" }
+# "dev" = { ref = "worktree" }
+
+[anne]
+"1.0" = { ref = "v1.0" }
+"1.1" = { ref = "v1.1" }   # same compression as 1.0, up to 16 channels
+# "1.0-near9" = { ref = "v1.0", args = ["--level", "9"] }   # nearly lossless, level 9
+# "dev" = { ref = "worktree" }
+
+# The other codecs run through FFmpeg with these settings. `bitrate` codecs get every
+# --bitrates value that they support; lossless ones run once.
+[ffmpeg]
+flac = { codec = "flac", ext = "flac", args = ["-compression_level", "8"] }
+alac = { codec = "alac", ext = "m4a" }
+mp3  = { codec = "libmp3lame", ext = "mp3", bitrate = true, max_kbps = 320, max_channels = 2 }
+aac  = { codec = "aac", ext = "aac", bitrate = true, max_kbps = 512, format = "adts" }
+m4a  = { codec = "aac", ext = "m4a", bitrate = true, max_kbps = 512 }
+ogg  = { codec = "libvorbis", ext = "ogg", bitrate = true, max_kbps = 500 }
+opus = { codec = "libopus", ext = "opus", bitrate = true, max_kbps = 510, rate = 48000, max_channels = 255 }
