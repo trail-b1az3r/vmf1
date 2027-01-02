@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 #define ANCLE_FRAME_SIZE 1024
-#define ANCLE_VERSION_STRING "1.1.0"
+#define ANCLE_VERSION_STRING "1.1.1"
 
 enum { ANCLE_VBR = 0, ANCLE_ABR = 1, ANCLE_CBR = 2 };
 enum { ANCLE_ENTROPY_ACM = 0, ANCLE_ENTROPY_LM = 1, ANCLE_ENTROPY_MIX = 2 };
@@ -44,6 +44,10 @@ typedef struct ancle_encoder_config {
     int allow_short_blocks;
     int allow_mid_side;
     float denoise;         /* noise reduction before coding: 0 = off (default), 1..10 = stronger */
+    int studio;            /* 1.1.1: ANCLS (studio) error bound, see ancle encode --help; 0 = off */
+    float studio_from_hz;  /* where the bound starts (default 20600) */
+    float studio_err;      /* relative RMS error allowed up to 24 kHz (default 0.0101) */
+    float studio_err_high; /* above 24 kHz (default 0.081) */
 } ancle_encoder_config;
 
 typedef struct ancle_stream_info {

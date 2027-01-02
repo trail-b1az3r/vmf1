@@ -26,6 +26,8 @@ constexpr int kSfOffset = 160;      // step = 2^((sf - 160) / 4)
 constexpr int kSfDeltaMax = 30;     // scale factor deltas are coded in [-30, 30]
 constexpr int kMaxChannels = 16;   // v1.1: up to 16 (7.1.4, 9.1.6, 3rd-order ambisonics); > 8 needs bitstream v2
 constexpr uint8_t kProfileAmbisonic = 0x01;  // header profile bit: channels are ambisonic (ACN, SN3D), v2 only
+constexpr uint8_t kProfileStudio = 0x02;     // header profile bit: ANCLS (studio) encode; informational,
+                                             // the stream is ordinary ANCLE syntax that 1.0 decoders play
 constexpr double kInbandNoiseStartHz = 2500.0;  // in-band noise filling applies above this
 
 enum WinSeq : uint8_t { WIN_LONG = 0, WIN_START = 1, WIN_SHORT = 2, WIN_STOP = 3 };

@@ -52,6 +52,8 @@ class EncoderConfig(ctypes.Structure):
         ("keyframe_interval", ctypes.c_int), ("complexity", ctypes.c_int), ("lowpass_hz", ctypes.c_float),
         ("allow_short_blocks", ctypes.c_int), ("allow_mid_side", ctypes.c_int),
         ("denoise", ctypes.c_float),
+        ("studio", ctypes.c_int), ("studio_from_hz", ctypes.c_float), ("studio_err", ctypes.c_float),
+        ("studio_err_high", ctypes.c_float),
     ]
 
 
@@ -110,7 +112,7 @@ def _ptr(a, t):
 
 def make_config(sample_rate=48000, channels=2, quality=5.0, bitrate=0, mode=VBR, entropy=MIX, model_path=None,
                 layers=1, keyframe_interval=48, complexity=5, lowpass_hz=0.0, short_blocks=True, mid_side=True,
-                denoise=0.0):
+                denoise=0.0, studio=False):
     c = EncoderConfig()
     lib.ancle_encoder_config_default(ctypes.byref(c))
     c.sample_rate, c.channels, c.quality, c.bitrate = sample_rate, channels, quality, bitrate
@@ -119,6 +121,7 @@ def make_config(sample_rate=48000, channels=2, quality=5.0, bitrate=0, mode=VBR,
     c.keyframe_interval, c.complexity, c.lowpass_hz = keyframe_interval, complexity, lowpass_hz
     c.allow_short_blocks, c.allow_mid_side = int(short_blocks), int(mid_side)
     c.denoise = float(denoise or 0.0)
+    c.studio = int(bool(studio))  # ANCLS: error-bounded from 20.6 kHz up (see `ancle encode --help`)
     return c
 
 

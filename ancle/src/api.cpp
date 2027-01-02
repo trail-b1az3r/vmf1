@@ -42,6 +42,9 @@ void ancle_encoder_config_default(ancle_encoder_config* c) {
     c->complexity = d.complexity;
     c->allow_short_blocks = 1;
     c->allow_mid_side = 1;
+    c->studio_from_hz = d.studio_from_hz;
+    c->studio_err = d.studio_err;
+    c->studio_err_high = d.studio_err_high;
 }
 
 static EncoderConfig toCfg(const ancle_encoder_config* c) {
@@ -61,6 +64,12 @@ static EncoderConfig toCfg(const ancle_encoder_config* c) {
     e.allow_short = c->allow_short_blocks != 0;
     e.allow_ms = c->allow_mid_side != 0;
     e.denoise = c->denoise;
+    e.studio = c->studio != 0;
+    if (e.studio) {
+        e.studio_from_hz = c->studio_from_hz;
+        e.studio_err = c->studio_err;
+        e.studio_err_high = c->studio_err_high;
+    }
     return e;
 }
 

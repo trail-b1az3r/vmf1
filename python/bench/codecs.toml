@@ -14,6 +14,11 @@
 "1.1" = { ref = "v1.1" }
 # "dev" = { ref = "worktree" }
 
+# ANCLS, the studio version of ANCL 1.1 (ancle encode --studio / .ancls): VBR with an error bound
+# from 20.6 kHz up, so each version runs once at the size it comes out, not at every bitrate.
+[ancls]
+"1.1" = { ref = "ancls-1.1" }
+
 [anne]
 "1.0" = { ref = "v1.0" }
 "1.1" = { ref = "v1.1" }   # same compression as 1.0, up to 16 channels

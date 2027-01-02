@@ -30,6 +30,15 @@ it the PEAQ column says n/a. Nothing is installed by the script.
 "1.1-acm" = { ref = "v1.1", args = ["--entropy", "acm"] }
 ```
 
+ANCLS, the studio version, has its own table (`[ancls]`, `"1.1" = { ref = "ancls-1.1" }`). It is
+VBR with an error bound, so each ANCLS version runs once, at the size it comes out, not at every
+bitrate (`--codecs ancls`, `--versions "ancls=1.1"`). `--merge` adds such runs to the results
+already in `--out` instead of starting over:
+
+```fish
+python3 python/bench/codec_bench.py song.flac --out results/codec_bench --codecs ancls --merge
+```
+
 A `ref` is exported with `git archive` and built once into `~/.cache/vmf1-bench/builds/`, so old
 versions keep working after the code moves on. To add a future version, tag it (`git tag v1.2`)
 and add `"1.2" = { ref = "v1.2" }`. `--versions "ancl=1.1,dev;anne=1.0"` picks some of them.
@@ -52,6 +61,7 @@ is lined up with the reference by cross-correlation, then measured:
 | max err, 99.9 % err | largest and 99.9th-percentile sample error, dBFS |
 | top end kHz | per frame, the highest frequency up to which the coded level stays within 20 dB of the original (median) |
 | 16–20k SNR | SNR between 16 and 20 kHz |
+| 20.6–24k err % | relative RMS error from 20.6 to 24 kHz, whole file (`band_error.py`; ANCLS keeps it under 1.01 %) |
 | LSD | log-spectral distance |
 | PEAQ | ODG from GstPEAQ, when installed |
 | delay, length Δ | samples of delay found, and samples gained or lost at the ends |

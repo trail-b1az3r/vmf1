@@ -45,6 +45,9 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from band_error import band_errors  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "vmf1-bench"
 DEFAULT_BITRATES = "96,128,192,256,320"
@@ -184,15 +187,26 @@ def has_option(tool, opt):
 
 def native_jobs(cfg, bitrates, pick):
     jobs = []
-    for kind in ("ancl", "anne"):
+    for kind in ("ancl", "ancls", "anne"):
         for ver, spec in cfg.get(kind, {}).items():
             if pick.get(kind) is not None and ver not in pick[kind]:
                 continue
             args = [str(a) for a in spec.get("args", [])]
             def tool(kind=kind, ver=ver, spec=spec):
                 if (kind, ver) not in _TOOLS:
-                    _TOOLS[(kind, ver)] = build_tool(kind, ver, spec)
+                    _TOOLS[(kind, ver)] = build_tool("ancl" if kind == "ancls" else kind, ver, spec)
                 return _TOOLS[(kind, ver)]
+
+            if kind == "ancls":
+                # ANCLS (studio) is VBR with an error bound, so it runs once at the size it comes out.
+                def enc(src, out, kb, tool=tool, args=args, ch=None, layout=""):
+                    amb = ["--ambisonic"] if layout.startswith("ambisonic") else []
+                    return [tool(), "encode", src, out, "--studio", "--no-tags", *amb, *args]
+
+                def dec(inp, out, rate_out, bits, floating, tool=tool):
+                    return [tool(), "decode", inp, out, "--bits", "32"]
+                jobs.append(Job("ancls", ver, 0, False, enc, dec, "ancls", note="studio"))
+                continue
 
             if kind == "ancl":
                 def enc(src, out, kb, tool=tool, args=args, ch=None, layout=""):
@@ -403,6 +417,15 @@ def lossy_metrics(ref, dec, sr, peaq_bin, ref_path, tmp):
         out["seg_snr_p5_db"] = float(np.percentile(seg, 5)) if len(seg) else None
     sp, lt = spectral(x, y, sr)
     out.update(sp)
+    # Relative error of the top band (ANCLS promises at most 1.01 % from 20.6 to 24 kHz, and 8.1 %
+    # above 24 kHz at 96 kHz): whole file, and the worst 1-second stretch.
+    bands = [(20600.0, min(24000.0, sr / 2))] + ([(24000.0, sr / 2)] if sr > 48000 else [])
+    be = band_errors(x.astype(np.float64), y.astype(np.float64), sr, bands)
+    out["err_20k6_24k_pct"] = be[0]["pct_whole"]
+    out["err_20k6_24k_worst_pct"] = be[0]["pct_worst_1s"]
+    if len(be) > 1:
+        out["err_above_24k_pct"] = be[1]["pct_whole"]
+        out["err_above_24k_worst_pct"] = be[1]["pct_worst_1s"]
     mm = MaskModel(sr)
     ratios, maxes = [], []
     for c in range(x.shape[1]):
@@ -553,9 +576,10 @@ def bench_file(src, jobs, args, peaq_bin, outdir, spatial_meta=None):
                 rows.append(row)
                 print(f"  {j.label:>12} {j.kbps or '':>4}  skipped: {row['skipped']}", flush=True)
                 continue
-            src_for = native if (j.lossless or j.note) else lossy
-            rate = info["rate"] if (j.lossless or j.note) else args.lossy_rate
-            dur = dur_native if (j.lossless or j.note) else dur_lossy
+            native_ref = j.lossless or (j.note and j.codec != "ancls")
+            src_for = native if native_ref else lossy
+            rate = info["rate"] if native_ref else args.lossy_rate
+            dur = dur_native if native_ref else dur_lossy
             enc = work / f"x.{j.ext}"
             dec = work / "dec.wav"
             try:
@@ -564,7 +588,7 @@ def bench_file(src, jobs, args, peaq_bin, outdir, spatial_meta=None):
                         p.unlink()
                 te = timed(j.encode(src_for, enc, j.kbps, ch=info["channels"], layout=info.get("layout", "")))
                 td = timed(j.decode(enc, dec, rate, bits, floating or not j.lossless))
-                if j.codec == "ancl" and info.get("layout", "").startswith("ambisonic"):
+                if j.codec in ("ancl", "ancls") and info.get("layout", "").startswith("ambisonic"):
                     t = _TOOLS.get(("ancl", j.version))
                     if t and not has_option(t, "--ambisonic"):
                         row["note"] = "no ambisonic mode: coded as speaker channels"
@@ -620,16 +644,18 @@ def write_markdown(rows, path, meta):
         ly = [r for r in fr if not r["lossless"]]
         if ly:
             L.append("\n| codec | target | kbit/s | NMR dB | disturbed % | SNR dB | seg SNR | max err dBFS | top end kHz |"
-                     " PEAQ | enc ×RT | dec ×RT |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+                     " 20.6–24k err % | PEAQ | enc ×RT | dec ×RT |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
             for r in sorted(ly, key=lambda r: (r["target_kbps"], r["label"])):
                 if "bytes" not in r or "snr_db" not in r:
                     L.append(f"| {r['label']} | {r['target_kbps']} | {r.get('skipped') or 'error: ' + r.get('error', '')[:80]} |"
-                             " | | | | | | | | |")
+                             " | | | | | | | | | |")
                     continue
                 pq = "n/a" if r.get("peaq_odg") is None else f"{r['peaq_odg']:.2f}"
                 L.append(f"| {r['label']} | {r['target_kbps']} | {r['kbps']:.0f} | {r['nmr_db']:.1f} | "
                          f"{r['nmr_disturbed_pct']:.1f} | {r['snr_db']:.1f} | {r.get('seg_snr_db') or 0:.1f} | "
-                         f"{r['max_err_dbfs']:.1f} | {r['top_end_khz_median']:.1f} | {pq} | {r['enc_x_realtime']:.0f} |"
+                         f"{r['max_err_dbfs']:.1f} | {r['top_end_khz_median']:.1f} | "
+                         f"{'–' if r.get('err_20k6_24k_pct') is None else format(r['err_20k6_24k_pct'], '.2f')} | "
+                         f"{pq} | {r['enc_x_realtime']:.0f} |"
                          f" {r['dec_x_realtime']:.0f} |")
     L.append("\nNMR: lower is better (noise under the mask is below 0 dB). Disturbed %: frames where some band's "
              "noise is 1.5 dB or more over its mask. Both come from an independent Johnston-style model, not ANCL's "
@@ -637,8 +663,8 @@ def write_markdown(rows, path, meta):
     Path(path).write_text("\n".join(L) + "\n")
 
 
-def write_html(rows, spectra_by_file, path, meta):
-    tpl = (Path(__file__).with_name("codec_bench_report.html")).read_text()
+def reduce_spectra(spectra_by_file):
+    """Long-term spectra at 1/24 octave, the form kept in spectra.json."""
     spec = {}
     for f, sp in spectra_by_file.items():
         if "freqs" not in sp:
@@ -654,6 +680,10 @@ def write_html(rows, spectra_by_file, path, meta):
             return [round(db(p[idx[i]].mean()), 1) for i in keep]
         spec[f] = {"f": [round(c, 1) for c in cen], "original": red(sp["original"]),
                    "runs": {k: {"dec": red(v[0]), "err": red(v[1])} for k, v in sp.items() if k not in ("freqs", "original")}}
+    return spec
+
+
+def write_html(rows, spec, path, meta):
     Path(path).with_name("spectra.json").write_text(json.dumps(spec, separators=(",", ":")))
     fill_html(rows, spec, path, meta)
 
@@ -672,8 +702,8 @@ def main():
                     help="rebuild report.html and results.md in --out from its results.json and spectra.json")
     ap.add_argument("--out", required=True, help="folder for results.json, results.md and report.html")
     ap.add_argument("--config", default=str(Path(__file__).with_name("codecs.toml")))
-    ap.add_argument("--codecs", default="all", help="comma list of: ancl,anne,flac,alac,mp3,aac,m4a,ogg,opus")
-    ap.add_argument("--versions", default="", help="e.g. ancl=1.0,1.1;anne=1.0 (default: every listed version)")
+    ap.add_argument("--codecs", default="all", help="comma list of: ancl,ancls,anne,flac,alac,mp3,aac,m4a,ogg,opus")
+    ap.add_argument("--versions", default="", help="e.g. ancl=1.0,1.1;ancls=1.1;anne=1.0 (default: every listed version)")
     ap.add_argument("--bitrates", default=DEFAULT_BITRATES, help="kbit/s for stereo; scaled by channels/2 for other counts")
     ap.add_argument("--lossy-rate", type=int, default=48000)
     ap.add_argument("--start", type=float, default=0.0, help="seconds to skip in each input")
@@ -681,6 +711,9 @@ def main():
     ap.add_argument("--spatial", action="store_true", help="also test a 7.1.4 bed and first-order ambisonics made from the first input")
     ap.add_argument("--peaq", default=shutil.which("peaq"), help="GstPEAQ 'peaq' binary (optional)")
     ap.add_argument("--title", default="Codec benchmark")
+    ap.add_argument("--merge", action="store_true",
+                    help="add these runs to the results already in --out (same file, codec label and target "
+                         "replace the old row), e.g. a new version without rerunning everything")
     a = ap.parse_args()
     if a.report_only:
         out = Path(a.out)
@@ -733,9 +766,26 @@ def main():
             "lossy_rate": a.lossy_rate, "inputs": [Path(i).name for i in inputs], "peaq": bool(a.peaq),
             "ffmpeg": run(["ffmpeg", "-version"]).stdout.splitlines()[0],
             "commit": (git("rev-parse", "--short", "HEAD") if (ROOT / ".git").exists() else "")}
+    spec = reduce_spectra(all_spec)
+    if a.merge and (out / "results.json").exists():
+        old = json.loads((out / "results.json").read_text())
+        key = lambda r: (r["file"], r["label"], r["target_kbps"])  # noqa: E731
+        new = {key(r) for r in all_rows}
+        all_rows = [r for r in old["rows"] if key(r) not in new] + all_rows
+        spf = out / "spectra.json"
+        old_spec = json.loads(spf.read_text()) if spf.exists() else {}
+        for f, sp in spec.items():
+            if f in old_spec and old_spec[f].get("f") == sp["f"]:
+                old_spec[f]["runs"].update(sp["runs"])
+            else:
+                old_spec[f] = sp
+        spec = old_spec
+        om = old["meta"]
+        meta = {**om, "merged": om.get("merged", []) + [{"when": meta["when"], "commit": meta["commit"],
+                                                          "runs": sorted({r["label"] for r in all_rows if key(r) in new})}]}
     (out / "results.json").write_text(json.dumps({"meta": meta, "rows": all_rows}, indent=1))
     write_markdown(all_rows, out / "results.md", meta)
-    write_html(all_rows, all_spec, out / "report.html", meta)
+    write_html(all_rows, spec, out / "report.html", meta)
     print(f"\nwrote {out/'results.json'}, {out/'results.md'} and {out/'report.html'}")
 
 

@@ -4,6 +4,7 @@
 |---|---|---|---|
 | ANCL 1.0, ANNE 1.0 | `v1.0` | ancle 0.1.0, anle 0.1.0 | ANCLE v1, ANLE 1 |
 | ANCL 1.1, ANNE 1.1 | `v1.1` | ancle 1.1.0, anle 1.1.0 | ANCLE v1 (v2 for > 8 channels or ambisonics), ANLE 1 |
+| ANCLS 1.1 (studio) | `ancls-1.1` | ancle 1.1.1 | ANCLE v1 (v2 for > 8 channels or ambisonics), profile bit 1 |
 
 `python/bench/codecs.toml` builds each tag for the codec benchmark (`CODEC_BENCH.md`).
 
@@ -93,6 +94,78 @@ rather than audibility. Mean NMR got slightly worse on the louder parts (noise i
 evenly instead of peaking in a few frames). PEAQ was not available on the test machine and no
 listening test was done; both are the next check, together with the older benchmark files in
 `BENCHMARKS.md`.
+
+## ANCLS 1.1 (studio)
+
+ANCLS is ANCL 1.1 with an error bound on top of its perceptual coding. It is still lossy, but from
+20.6 kHz up the coded sound stays close to the original waveform:
+
+* **20.6 kHz to 24 kHz: at most 1.01 % off**, at any sample rate;
+* **above 24 kHz (96 kHz and higher files): at most 8.1 % off.**
+
+"% off" is the relative RMS error of the band: the error's energy over the original's, square
+root. 1.01 % is 39.9 dB under the music, 8.1 % is 21.8 dB under it. Below 20.6 kHz ANCLS codes
+exactly like ANCL 1.1 (at VBR quality 8 unless `-q` is given).
+
+```fish
+ancle encode song.wav song.ancls                 # the .ancls name turns the studio mode on
+ancle encode song.wav song.ancl --studio         # the same in a .ancl file
+ancle encode song.wav song.ancls --studio-from 0 # bound the whole band, not only 20.6 kHz up
+python3 -m vmf1 convert song.flac song.ancls
+python3 python/bench/band_error.py song.wav decoded.wav   # check the error per band
+```
+
+### How it works
+
+1.1 stops coding near 20 kHz and sends only a level for the bands above, which the decoder fills
+with noise, so its error there is about 100 %. ANCLS codes every band to Nyquist and, in every band
+that reaches above 20.6 kHz (and a guard band of 1.5 kHz below it), lowers the step size until the
+quantisation noise is under the bound. Details:
+
+* **The quietest part of a band sets the step.** A band has one step size, so its noise is flat
+  across it; the bound is taken from the quietest 200 Hz group in the band, so every part of the
+  band keeps its own error, not just the band on average. Groups under -130 dBFS hold no sound
+  (a resampler's stop band just under Nyquist) and do not count.
+* **Never noise substitution** and no in-band noise filling in the bounded bands, no low-pass.
+* **Mid/side** still works: each of mid and side gets half of the smaller channel bound, so left
+  and right each stay within their own.
+* **Scale factor limits only refine.** The bitstream limits the step change from one band to the
+  next; ANCLS refines earlier bands rather than coarsening a bounded one to fit.
+* **Margin:** the encoder aims at 80 % of the 1.01 % bound (MDCT-domain noise against a
+  different measuring transform) and at the full 8.1 % (the group rule already leaves room).
+* **Same bitstream.** Nothing new is sent; the header's profile bit 1 only says "ANCLS". ANCLE
+  1.0 plays ANCLS stereo files sample for sample the same as 1.1 (checked: max difference 0 on
+  the whole song).
+* The bitrate follows from the bound, so VBR is the mode to use; `--denoise` is refused (it
+  changes the sound on purpose).
+
+### Measured
+
+Money For Nothing (8:26, from the 192 kHz/24-bit FLAC, resampled with SoX), measured with
+`python/bench/band_error.py` against the file that went into the encoder. "Worst second" is the
+worst 1-second stretch of either channel.
+
+| | 48 kHz ANCLS | 96 kHz ANCLS |
+|---|---:|---:|
+| size, bitrate | 26.6 MB, 420 kbit/s | 70.0 MB, 1106 kbit/s |
+| 20.6–24 kHz, whole song | 0.21 % | 0.34 % |
+| 20.6–24 kHz, worst second | **0.77 %** | **0.82 %** |
+| 24–48 kHz, whole song | – | 2.35 % |
+| 24–48 kHz, worst second | – | **3.47 %** (worst 4 kHz slice: 4.87 %) |
+| below 20.6 kHz (as ANCL 1.1 q8), whole song | 6.3 % | 6.1 % |
+
+For comparison, ANCL 1.1 is about 100 % off from 20.6 kHz up (noise instead of the waveform).
+
+In 500 Hz slices of the 48 kHz file, every slice up to 23.1 kHz stays under 1.01 % in every
+second (worst 0.95 %). The one exception is **23.1–23.6 kHz at 48 kHz**: the resampler's roll-off,
+where the music is at -85 dBFS, 40 to 70 dB under the rest of its band. Its whole-song error is
+0.34 %, but its worst 1 % of seconds are over 1.7 % (worst 4.6 %), because one band's quantiser spans
+about 104 dB and cannot follow a drop that steep. 23.6–24 kHz is silent there (-132 dBFS). At
+96 kHz the same frequencies are ordinary music and stay under the bound.
+
+Cost: ANCLS at 48 kHz is about the bitrate of a high-quality lossy file plus the precise top
+band; at 96 kHz the bound above 24 kHz roughly doubles the size again. Both are well under the
+FLAC (about 5600 kbit/s for this 192 kHz/24-bit file). No listening test was done.
 
 ## ANNE 1.1
 

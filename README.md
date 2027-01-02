@@ -36,6 +36,7 @@ ninja -C ancle/build
 ./ancle/build/ancle encode song.wav song.ancl -b 128          # 128 kbit/s
 ./ancle/build/ancle decode song.ancl song-decoded.wav
 ./ancle/build/ancle info song.ancl
+./ancle/build/ancle encode song.wav song.ancls               # ANCLS (studio): within 1.01 % from 20.6 kHz up
 ```
 
 ```bash

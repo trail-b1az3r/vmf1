@@ -136,9 +136,10 @@ def cmd_convert(a):
             audio_channels=a.audio_channels, audio_rate=a.audio_rate, title=a.title, verbose=a.verbose,
             audio_denoise=a.audio_denoise)
         return cmd_encode(args)
-    if suffix != ".ancl":
-        raise ValueError("output extension must be .ancl (ANCLE audio), .anne (ANLE lossless audio) "
-                         "or .vmf1 (video + ANCLE audio)")
+    if suffix not in (".ancl", ".ancls"):
+        raise ValueError("output extension must be .ancl (ANCLE audio), .ancls (ANCLS, studio ANCLE audio), "
+                         ".anne (ANLE lossless audio) or .vmf1 (video + ANCLE audio)")
+    studio = suffix == ".ancls"  # ANCLS: error-bounded from 20.6 kHz up, see `ancle encode --help`
 
     # ANCLE is the audio codec/container. Decode the input audio to a temporary
     # PCM WAV, then let libancle write the canonical .ancl header, CRC pages,
@@ -157,7 +158,7 @@ def cmd_convert(a):
         wav = os.path.join(tmp, "decoded-audio.wav")
         cmd = [ffmpeg, "-hide_banner", "-v", "error", "-y", "-i", a.input,
                "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", str(channels),
-               "-ar", str(sample_rate), "-c:a", "pcm_s16le", wav]
+               "-ar", str(sample_rate), "-c:a", "pcm_f32le" if studio else "pcm_s16le", wav]
         if a.verbose:
             print("[vmf1] " + " ".join(cmd), file=sys.stderr)
         p = subprocess.run(cmd, capture_output=True, text=True)
@@ -165,10 +166,11 @@ def cmd_convert(a):
             raise RuntimeError("FFmpeg audio decode failed: " + (p.stderr.strip()[-1200:] or "unknown error"))
         entropy = {"acm": ancle.ACM, "lm": ancle.LM, "mix": ancle.MIX}[a.audio_entropy]
         ancle.encode_wav(
-            wav, a.output, quality=a.audio_quality,
+            wav, a.output, quality=max(a.audio_quality, 8.0) if studio else a.audio_quality,
             bitrate=int(a.audio_bitrate * 1000) if a.audio_bitrate else 0,
             mode=ancle.ABR if a.audio_bitrate else ancle.VBR,
-            entropy=entropy, model_path=a.audio_model, layers=a.audio_layers, denoise=a.audio_denoise)
+            entropy=entropy, model_path=a.audio_model, layers=a.audio_layers,
+            denoise=0.0 if studio else a.audio_denoise, studio=studio)
     try:
         ntags = ancle.copy_tags(a.output, a.input)  # title, artist, album, cover art, ...
     except RuntimeError as e:
@@ -428,7 +430,7 @@ def main(argv=None):
     e.add_argument("--title")
     e.add_argument("-v", "--verbose", action="store_true")
 
-    c = sub.add_parser("convert", help="convert H.264/H.265 video or .m4a/other audio to .ancl, .anne or .vmf1")
+    c = sub.add_parser("convert", help="convert H.264/H.265 video or .m4a/other audio to .ancl, .ancls, .anne or .vmf1")
     c.add_argument("input")
     c.add_argument("output")
     c.add_argument("--video", default="av1-sw", choices=list(video.BACKENDS))

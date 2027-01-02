@@ -33,6 +33,16 @@ struct EncoderConfig {
     // steady background noise (hiss, hum, room tone) in noise-like bands, which saves bits.
     // Tonal bands are left alone. It changes the sound, so it is never on unless asked for.
     float denoise = 0.f;
+    // ANCLS (studio, v1.1): an error bound on top of the perceptual coding. In every band that
+    // reaches above studio_from_hz the coded spectrum stays within studio_err of the original
+    // (relative RMS error per band and block) up to studio_mid_hz, and within studio_err_high
+    // above it (96 kHz and higher sample rates). Bands are never replaced by noise there, the
+    // low-pass is off and the bitrate follows from the bound (VBR is the intended mode).
+    bool studio = false;
+    float studio_from_hz = 20600.f;
+    float studio_mid_hz = 24000.f;
+    float studio_err = 0.0101f;       // 1.01 %
+    float studio_err_high = 0.081f;   // 8.1 %
 };
 
 struct EncodedPacket {
@@ -69,6 +79,7 @@ private:
         double energy[kNumShort][kMaxBands];
         double thr[kNumShort][kMaxBands];
         double ath[kMaxBands];
+        double bound[kNumShort][kMaxBands];  // ANCLS: largest allowed noise energy, < 0 = none
     };
     void encodeFrame(bool last);
     bool transientAt(int ch, int64_t frame);

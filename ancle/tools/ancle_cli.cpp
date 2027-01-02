@@ -1,6 +1,7 @@
 // ancle — command-line encoder/decoder for the ANCLE audio codec.
 #include <chrono>
 #include <thread>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,7 +23,7 @@ static void usage() {
     fprintf(stderr,
             "ANCLE %s — Advanced Neural Compression Lossy Encoder\n\n"
             "usage:\n"
-            "  ancle encode IN.wav OUT.ancl [options]\n"
+            "  ancle encode IN.wav OUT.ancl|OUT.ancls [options]\n"
             "      -q, --quality Q      VBR quality 0..10 (default 5)\n"
             "      -b, --bitrate KBPS   average bitrate (ABR)\n"
             "      --cbr                constant bitrate (with -b)\n"
@@ -40,6 +41,13 @@ static void usage() {
             "                           writes a v2 stream, which ANCLE 1.0 cannot play\n"
             "      --denoise N          noise reduction before coding, 1..10 (default off): lowers steady\n"
             "                           background noise for a smaller file, and changes the sound\n"
+            "      --studio             ANCLS, the studio version (default when OUT ends in .ancls): still\n"
+            "                           lossy, but from 20.6 kHz to 24 kHz every band stays within 1.01 %%\n"
+            "                           of the original, and above 24 kHz (96 kHz files) within 8.1 %%;\n"
+            "                           no low-pass, VBR quality 8 unless -q is given\n"
+            "      --studio-from HZ     where the ANCLS bound starts (default 20600; 0 = the whole band)\n"
+            "      --studio-error PCT   ANCLS bound up to 24 kHz (default 1.01)\n"
+            "      --studio-error-high PCT  ANCLS bound above 24 kHz (default 8.1)\n"
             "      --tag KEY=VALUE, --remove-tag KEY, --cover FILE, --no-cover, --no-tags\n"
             "                           tags and cover art (the source's are copied unless --no-tags)\n"
             "  ancle decode IN.ancl OUT.wav [--layers N] [--model FILE] [--bits 16|24|32]\n"
@@ -57,7 +65,7 @@ static void usage() {
             "IN.wav may be '-' for stdin, e.g.  ffmpeg -i song.flac -f wav - | ancle encode - song.ancl\n"
             "IN may also be any file FFmpeg reads (an H.264/x264 or H.265/x265 video, .m4a, ...): its\n"
             "first audio stream is decoded with FFmpeg (needs ffmpeg on PATH).\n",
-            "1.1.0");
+            "1.1.1");
 }
 
 static const char* modeName(int m) { return m == EM_ACM ? "acm" : (m == EM_LM ? "lm" : "mix"); }
@@ -67,13 +75,25 @@ static int cmdEncode(int argc, char** argv) {
     std::string in = argv[0], out = argv[1];
     EncoderConfig c;
     tagcli::Options topt;
+    bool qGiven = false;
+    auto endsWith = [](const std::string& s, const char* suf) {
+        size_t n = strlen(suf);
+        if (s.size() < n) return false;
+        for (size_t i = 0; i < n; i++) if (tolower((unsigned char)s[s.size() - n + i]) != suf[i]) return false;
+        return true;
+    };
+    if (endsWith(out, ".ancls")) c.studio = true;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
         auto val = [&]() -> const char* {
             if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", a.c_str()); exit(2); }
             return argv[++i];
         };
-        if (a == "-q" || a == "--quality") c.quality = (float)atof(val());
+        if (a == "-q" || a == "--quality") { c.quality = (float)atof(val()); qGiven = true; }
+        else if (a == "--studio") c.studio = true;
+        else if (a == "--studio-from") { c.studio = true; c.studio_from_hz = (float)atof(val()); }
+        else if (a == "--studio-error") { c.studio = true; c.studio_err = (float)atof(val()) / 100.f; }
+        else if (a == "--studio-error-high") { c.studio = true; c.studio_err_high = (float)atof(val()) / 100.f; }
         else if (a == "-b" || a == "--bitrate") { c.bitrate = (uint32_t)(atof(val()) * 1000); if (c.bitrate_mode == 0) c.bitrate_mode = 1; }
         else if (a == "--cbr") c.bitrate_mode = 2;
         else if (a == "--layers") c.layers = atoi(val());
@@ -94,6 +114,7 @@ static int cmdEncode(int argc, char** argv) {
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
     if (c.bitrate_mode == 2 && c.bitrate == 0) { fprintf(stderr, "--cbr needs --bitrate\n"); return 2; }
+    if (c.studio && !qGiven && c.bitrate_mode == 0) c.quality = 8.0f;
     WavReader w;
     std::string err;
     FfmpegPipe ff;
@@ -290,6 +311,7 @@ static int cmdInfo(int argc, char** argv) {
     printf("ANCLE stream v%d\n", h.version);
     printf("  sample rate     %u Hz\n  channels        %d (mask 0x%x)%s\n", h.sample_rate, h.channels, h.channel_mask,
            (h.profile & kProfileAmbisonic) ? ", ambisonic (ACN, SN3D)" : "");
+    if (h.profile & kProfileStudio) printf("  profile         ANCLS (studio): error-bounded from 20.6 kHz up\n");
     printf("  frame size      %d, pre-skip %d\n", h.frame_size, h.pre_skip);
     printf("  total samples   %llu (%.3f s)\n", (unsigned long long)h.total_samples,
            (double)h.total_samples / h.sample_rate);

@@ -80,6 +80,15 @@ Encoder::Encoder(const EncoderConfig& cfg) : cfg_(cfg) {
         cfg_.profile |= kProfileAmbisonic;
         cfg_.channel_mask = 0;
     }
+    if (cfg_.studio) {
+        // ANCLS: the error bound is measured against the input, so nothing may change the sound
+        // on purpose, and nothing above the bound's start may be left out or replaced by noise.
+        if (cfg_.denoise > 0.f) throw std::invalid_argument("noise reduction changes the sound; ANCLS (studio) cannot use it");
+        if (!(cfg_.studio_err > 0.f) || !(cfg_.studio_err_high > 0.f)) throw std::invalid_argument("ANCLS error bound must be above 0");
+        cfg_.profile |= kProfileStudio;
+        cfg_.lowpass_hz = cfg_.sample_rate * 0.5f;
+        cfg_.hf_noise_hz = -1.f;
+    }
     map_ = ElementMap::make(cfg_.channels, cfg_.channel_mask, cfg_.ambisonic);
     if (cfg_.entropy_mode != EM_ACM) {
         if (!cfg_.model_path.empty()) {
@@ -309,6 +318,50 @@ void Encoder::psy(int ch, int win, ChanAnalysis& a) {
         }
     }
     if (isShort) for (int b = 0; b < kMaxBands; b++) prevThr_[ch][b] = 0;
+    for (int j = 0; j < kNumShort; j++)
+        for (int b = 0; b < kMaxBands; b++) a.bound[j][b] = -1.0;
+    if (cfg_.studio) {
+        // ANCLS error bound. The coded bands overlap, in time and (through the window) in
+        // frequency, so the bound starts a guard band below studio_from_hz and the stricter
+        // bound reaches a guard band past studio_mid_hz; the targets carry a margin for the
+        // decoder's float rounding and for measuring in another transform.
+        static const double g1 = tune("ANCLE_SG1", 1500.0), g2 = tune("ANCLE_SG2", 1500.0);
+        static const double m1 = tune("ANCLE_SM1", 0.8), m2 = tune("ANCLE_SM2", 1.0);
+        // The noise of a band is flat across it (one step size), so the bound is set by the band's
+        // quietest part: every group of about 200 Hz keeps its own relative error. Groups under
+        // the silence level (default -130 dBFS per group and block, above 24-bit rounding noise
+        // and 10 dB under the -120 dBFS that band_error.py treats as silence) hold no sound to
+        // keep, such as a resampler's stop band just under Nyquist, and do not count.
+        static const double silDb = tune("ANCLE_SSILENCE", -130.0);
+        const double ref = isShort ? 64.0 : 512.0;  // energy of a full-scale sine in one block
+        const double silence = ref * std::pow(10.0, silDb / 10.0);
+        const double binHz = fs / (2.0 * nbins);
+        const int gsz = std::max(2, (int)std::lround(200.0 / binHz));
+        // The guard is at least 8 bins: short blocks at 96 kHz have 375 Hz bins, and the sine
+        // window's side lobes let a noisier neighbour through for several bins.
+        const double gd1 = std::max(g1, 8 * binHz), gd2 = std::max(g2, 8 * binHz);
+        const double r1 = cfg_.studio_err * m1, r2 = cfg_.studio_err_high * m2;
+        for (int b = 0; b < bl.nbands; b++) {
+            double flo = bl.edges[b] * binHz, fhi = bl.edges[b + 1] * binHz;
+            if (fhi <= cfg_.studio_from_hz - gd1) continue;
+            double r = flo < cfg_.studio_mid_hz + gd2 ? r1 : r2;
+            int lo = bl.edges[b], hi = bl.edges[b + 1], w = hi - lo;
+            for (int j = 0; j < nwin; j++) {
+                const float* x = a.coef + (isShort ? j * kShortLen : 0);
+                double perBin = 1e300;
+                for (int g0 = lo; g0 < hi; g0 += gsz) {
+                    int g1e = std::min(hi, g0 + gsz);
+                    if (hi - g1e < gsz / 2) g1e = hi;  // fold a short tail into the last group
+                    double eg = 0;
+                    for (int k = g0; k < g1e; k++) eg += (double)x[k] * x[k];
+                    if (eg >= silence * (g1e - g0) / gsz) perBin = std::min(perBin, eg / (g1e - g0));
+                    g0 = g1e - gsz;
+                }
+                if (perBin == 1e300) perBin = silence / gsz;  // the whole band is silent
+                a.bound[j][b] = r * r * perBin * w;
+            }
+        }
+    }
 }
 
 static int quantizeBand(const float* x, int n, int sf, int16_t* q, double* noise) {
@@ -375,7 +428,12 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
             }
             double N = std::max(a.thr[j][b], a.ath[b]) * g;
             double fcHz = 0.5 * (lo + hi) * fs / (2.0 * nbins);
-            if (E <= N || E < 1e-14) {
+            const bool bounded = a.bound[j][b] >= 0.0 && !lfe;
+            if (bounded) {
+                // ANCLS: never more noise than the bound, never noise substitution.
+                N = std::min(N, a.bound[j][b]);
+                if (E <= N) continue;
+            } else if (E <= N || E < 1e-14) {
                 static const double nfs = tune("ANCLE_NFS", 3500.0);
                 if (fcHz >= nfs && E > a.ath[b] && E > 1e-12) {
                     double rms = std::sqrt(E / w) * tune("ANCLE_NFG", 0.8);
@@ -393,10 +451,18 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
             double amax = 0;
             for (int k = lo; k < hi; k++) amax = std::max(amax, (double)std::fabs(x[k]));
             while (sf < 255 && std::pow(amax / stepOf(sf), 0.75) > kQMax - 1) sf++;
+            int sfMin = 0;
+            if (bounded) {
+                // Never finer than the quantiser's range allows (a clipped coefficient would be
+                // far worse than any bound); from here the loop below only refines.
+                sfMin = sf;
+                while (sfMin > 0 && std::pow(amax / stepOf(sfMin - 1), 0.75) <= kQMax - 1) sfMin--;
+            }
             double noise;
             int nzc = quantizeBand(x + lo, w, sf, qw + lo, &noise);
             int it = 0;
-            while (noise > N && sf > 0 && it++ < iters) {
+            const int itDown = bounded ? 255 : iters;
+            while (noise > N && sf > sfMin && it++ < itDown) {
                 sf--;
                 nzc = quantizeBand(x + lo, w, sf, qw + lo, &noise);
             }
@@ -411,7 +477,7 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
                 nzc = nz2;
                 memcpy(qw + lo, tmp, sizeof(int16_t) * w);
             }
-            if (nzc == 0) {
+            if (nzc == 0 && !bounded) {
                 if (fcHz >= tune("ANCLE_NFS", 3500.0) && E > a.ath[b]) {
                     double rms = std::sqrt(E / w) * tune("ANCLE_NFG", 0.8);
                     int nf = (int)std::lround(4.0 * std::log2(rms)) + kSfOffset;
@@ -420,6 +486,7 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
                 }
                 continue;
             }
+            if (nzc == 0) continue;  // ANCLS band whose whole content is under its bound
             cf.band_type[j][b] = BT_CODED;
             cf.sf[j][b] = (int16_t)sf;
             if (firstSf < 0) firstSf = sf;
@@ -429,6 +496,38 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
     (void)lastCoded;
     cf.max_band = nbMax;
     cf.global_gain = firstSf < 0 ? 100 : firstSf;
+    if (cfg_.studio) {
+        // ANCLS: the scale factor delta limit may only make a band finer, never coarser (that
+        // would break the error bound). So (1) no band may be more than kSfDeltaMax coarser than
+        // the next coded band: walk down from the top and refine the ones that are; (2) the
+        // global gain is the finest first scale factor of all windows, so the first band of
+        // every window is at or above it. The forward pass below then only refines.
+        int gg = 1 << 30;
+        for (int j = 0; j < nwin; j++) {
+            const float* x = a.coef + (isShort ? j * kShortLen : 0);
+            int16_t* qw = cf.q + (isShort ? j * kShortLen : 0);
+            int next = -1;
+            for (int b = nbMax - 1; b >= 0; b--) {
+                if (cf.band_type[j][b] != BT_CODED) continue;
+                if (next >= 0 && cf.sf[j][b] > next + kSfDeltaMax) {
+                    int lo = bl.edges[b], hi = bl.edges[b + 1];
+                    double noise, amax = 0;
+                    for (int k = lo; k < hi; k++) amax = std::max(amax, (double)std::fabs(x[k]));
+                    // but not past the quantiser's range: a clipped coefficient would be worse
+                    int s = next + kSfDeltaMax;
+                    while (s < cf.sf[j][b] && std::pow(amax / stepOf(s), 0.75) > kQMax - 1) s++;
+                    if (s < cf.sf[j][b]) {
+                        cf.sf[j][b] = (int16_t)s;
+                        quantizeBand(x + lo, hi - lo, s, qw + lo, &noise);
+                    }
+                }
+                next = cf.sf[j][b];
+            }
+            if (next >= 0) gg = std::min(gg, next);
+        }
+        if (gg != (1 << 30)) cf.global_gain = gg;
+        cf.nf_inband = 0;
+    }
     // In-band noise filling level: RMS (in units of the band step) of the coefficients that
     // quantized to zero inside coded bands above the noise-fill start frequency.
     {
@@ -448,7 +547,7 @@ void Encoder::quantizeChannel(ChannelFrame& cf, const ChanAnalysis& a, int win, 
         }
         static const double g = tune("ANCLE_IBG", 0.0);
         int lvl = cnt ? (int)std::lround(std::sqrt(sum / cnt) * g / 0.0625) : 0;
-        cf.nf_inband = std::max(0, std::min(7, lvl));
+        cf.nf_inband = cfg_.studio ? 0 : std::max(0, std::min(7, lvl));
     }
     // Enforce the scale factor delta range (requantize bands that must move).
     for (int j = 0; j < nwin; j++) {
@@ -659,6 +758,8 @@ void Encoder::encodeFrame(bool last) {
                         eS += s * s;
                     }
                     double nl = std::max(A.thr[j][b], A.ath[b]), nr = std::max(B.thr[j][b], B.ath[b]);
+                    if (A.bound[j][b] >= 0) nl = std::min(nl, A.bound[j][b]);
+                    if (B.bound[j][b] >= 0) nr = std::min(nr, B.bound[j][b]);
                     double nms2 = 0.5 * std::min(nl, nr);
                     int w = bl.edges[b + 1] - bl.edges[b];
                     pelr += w * (peOf(A.energy[j][b], nl) + peOf(B.energy[j][b], nr));
@@ -689,6 +790,13 @@ void Encoder::encodeFrame(bool last) {
                         A.energy[j][b] = em;
                         B.energy[j][b] = es;
                         A.thr[j][b] = nm; B.thr[j][b] = nm;
+                        if (A.bound[j][b] >= 0 || B.bound[j][b] >= 0) {
+                            // L = M + S and R = M - S: with N(M) = N(S) = min(bound L, bound R) / 2
+                            // each output channel keeps its own bound.
+                            double bl0 = A.bound[j][b] >= 0 ? A.bound[j][b] : 1e300;
+                            double br0 = B.bound[j][b] >= 0 ? B.bound[j][b] : 1e300;
+                            A.bound[j][b] = B.bound[j][b] = 0.5 * std::min(bl0, br0);
+                        }
                     }
                     A.ath[b] = std::min(A.ath[b], B.ath[b]);
                     B.ath[b] = A.ath[b];

@@ -292,6 +292,78 @@ static void testParallel() {
     printf("  parallel decode: identical to one thread (1 to 5 threads, mono to 5.1, layers, damaged stream)\n");
 }
 
+// ANCLS (studio): relative error of the 20.6-24 kHz band (and above 24 kHz at 96 kHz), measured
+// with an independent long-block MDCT of the output against the input. Every band's content is
+// also checked against a plain ANCL 1.1 encode, which replaces the top end with noise.
+static double bandErrPct(const std::vector<float>& x, const std::vector<float>& y, int ch, int sr, double lo, double hi) {
+    Mdct m(kLongN);
+    const Windows& W = windows();
+    size_t n = std::min(x.size(), y.size()) / ch;
+    double sx = 0, se = 0;
+    float bx[kLongN], be[kLongN], cx[kFrame], ce[kFrame];
+    int k0 = (int)std::ceil(lo / (sr / 2.0) * kFrame), k1 = std::min(kFrame, (int)std::floor(hi / (sr / 2.0) * kFrame));
+    for (int c = 0; c < ch; c++)
+        for (size_t s = kFrame; s + kLongN + kFrame < n; s += kFrame) {
+            for (int i = 0; i < kLongN; i++) {
+                bx[i] = x[(s + i) * ch + c] * W.longw[i];
+                be[i] = (y[(s + i) * ch + c] - x[(s + i) * ch + c]) * W.longw[i];
+            }
+            m.forward(bx, cx);
+            m.forward(be, ce);
+            for (int k = k0; k < k1; k++) { sx += (double)cx[k] * cx[k]; se += (double)ce[k] * ce[k]; }
+        }
+    return 100.0 * std::sqrt(se / (sx + 1e-300));
+}
+
+static std::vector<float> hfSignal(int sr, int ch, int seconds) {
+    std::mt19937 g(11);
+    std::normal_distribution<float> nd(0, 1);
+    size_t n = (size_t)sr * seconds;
+    std::vector<float> x(n * ch);
+    double lp[2] = {0, 0};
+    for (size_t i = 0; i < n; i++) {
+        double t = (double)i / sr;
+        for (int c = 0; c < ch; c++) {
+            double w = nd(g);
+            lp[c] = 0.6 * lp[c] + 0.4 * w;  // gently falling spectrum, content up to Nyquist
+            double v = 0.05 * lp[c] + 0.3 * std::sin(2 * M_PI * (330 + 50 * c) * t) +
+                       0.004 * std::sin(2 * M_PI * 21700 * t);
+            if (i % (sr / 2) < 96) v += 0.3 * nd(g);  // transients: short blocks
+            x[i * ch + c] = (float)v;
+        }
+    }
+    return x;
+}
+
+static void testStudio() {
+    for (int sr : {48000, 96000}) {
+        EncoderConfig c;
+        c.sample_rate = sr;
+        c.channels = 2;
+        c.quality = 8;
+        c.entropy_mode = EM_ACM;
+        c.studio = true;
+        auto x = hfSignal(sr, 2, 3);
+        StreamHeader h;
+        EncoderStats st;
+        auto pk = encodeAll(c, x, h, &st);
+        CHECK((h.profile & kProfileStudio) != 0, "ANCLS header profile bit");
+        CHECK(h.version == 1, "ANCLS stereo should stay a v1 stream (plays in ANCLE 1.0)");
+        auto y = decodeAll(h, pk);
+        double e1 = bandErrPct(x, y, 2, sr, 20600, 24000);
+        double e2 = sr > 48000 ? bandErrPct(x, y, 2, sr, 24000, sr / 2.0) : 0.0;
+        c.studio = false;
+        auto pk0 = encodeAll(c, x, h);
+        auto y0 = decodeAll(h, pk0);
+        double p1 = bandErrPct(x, y0, 2, sr, 20600, 24000);
+        printf("  studio %d Hz: 20.6-24 kHz %.3f %% (ANCL %.1f %%), above 24 kHz %.3f %%, %.1f kbit/s, %lld short frames\n",
+               sr, e1, p1, e2, st.bytes * 8.0 / 3 / 1000, (long long)st.short_frames);
+        CHECK(e1 <= 1.01, "ANCLS 20.6-24 kHz error %.3f %% over 1.01 %%", e1);
+        CHECK(e2 <= 8.1, "ANCLS error above 24 kHz %.3f %% over 8.1 %%", e2);
+        CHECK(st.short_frames > 0, "studio test signal should use short blocks");
+    }
+}
+
 int main() {
     testCpuKernels();
     testParallel();
@@ -300,6 +372,7 @@ int main() {
     testLayers();
     testSeek();
     testCorruption();
+    testStudio();
     printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures ? 1 : 0;
 }

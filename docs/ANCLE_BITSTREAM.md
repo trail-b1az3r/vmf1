@@ -23,7 +23,7 @@ All multi-byte integers are little-endian unless they are inside the range-coded
 | entropy_mode | u8 | 0 ACM (adaptive context model), 1 LM (ANCLE-LM only), 2 MIX |
 | model_id | u8 length + chars | name of the token model, e.g. `ancle-lm-v1` |
 | model_hash | 16 bytes | first 16 bytes of SHA-256 of the `.anlm` model file |
-| profile | u8 | bit 0 (version 2 only): ambisonic channels, ACN order, SN3D; other bits 0 |
+| profile | u8 | bit 0 (version 2 only): ambisonic channels, ACN order, SN3D; bit 1: ANCLS (studio) encode, informational (any version); other bits 0 |
 | bitrate_mode | u8 | 0 VBR, 1 ABR, 2 CBR (informational) |
 | nominal_bitrate | u32 | bit/s, 0 for VBR (informational) |
 | num_layers | u8 | 1..3, the most layers any packet carries |
@@ -48,7 +48,8 @@ version 2 stream with "unsupported ANCLE bitstream version" instead of playing i
 
 What ANCLE 1.1 changes inside version 1 streams is encoder-side only (see `ANCLE_VERSIONS.md`):
 for example, it sends noise bands (the existing band type 1) above the coded bandwidth, which every
-1.0 decoder already plays.
+1.0 decoder already plays. ANCLS (profile bit 1) is encoder-side only too: ordinary coded bands up
+to Nyquist with an error bound from 20.6 kHz up; decoders ignore the bit.
 
 A decoder for entropy modes 1 and 2 must have the token model whose SHA-256 prefix equals
 `model_hash`. It looks in the path the application gives, `$ANCLE_MODEL_PATH`,
